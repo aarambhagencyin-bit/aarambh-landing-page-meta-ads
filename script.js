@@ -47,6 +47,11 @@ function fireLeadPixel(eventName, extra = {}) {
   if (hasPixel()) fbq("track", "Contact", { event_source: eventName, page_url: window.location.href, ...extra });
 }
 
+function getCookie(name) {
+  const m = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
 function buildWhatsAppUrl(msg) {
   const phone = WHATSAPP_NUMBER.replace(/\D/g, "");
   return `https://wa.me/${phone}?text=${encodeURIComponent(msg || "Hi Aarambh Agency, I would like to book a free call about Facebook and Instagram ads for my business.")}`;
@@ -266,6 +271,14 @@ function initLeadForm(root) {
 
     payload.whatsapp_number = "+91" + payload.whatsapp_number;
 
+    // Same event_id goes to the server (CAPI via Apps Script) and to the Pixel on thank-you.html,
+    // so Meta counts one lead instead of two.
+    const eventId = "lead_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
+    payload.event_id = eventId;
+    payload.fbp = getCookie("_fbp");
+    payload.fbc = getCookie("_fbc") || (params.get("fbclid") ? "fb.1." + Date.now() + "." + params.get("fbclid") : "");
+    payload.user_agent = navigator.userAgent;
+
     async function sendLead() {
       const controller = typeof AbortController === "function" ? new AbortController() : null;
       const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
@@ -311,7 +324,10 @@ function initLeadForm(root) {
 
     if (submitted) {
       // Lead event is fired on thank-you.html (avoids double counting)
-      try { sessionStorage.setItem("aarambh_lead_priority", leadPriority); } catch (err) {}
+      try {
+        sessionStorage.setItem("aarambh_lead_priority", leadPriority);
+        sessionStorage.setItem("aarambh_lead_event_id", eventId);
+      } catch (err) {}
     }
     window.location.href = `thank-you.html?niche=${encodeURIComponent(answers.business_type || "business")}`;
   };
