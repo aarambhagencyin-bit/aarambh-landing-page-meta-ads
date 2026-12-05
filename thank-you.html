@@ -23,19 +23,26 @@
   <link rel="stylesheet" href="style.css?v=12">
 
   <!-- Meta Pixel (Dataset ID 1740121744339013) - Lead event on this page -->
-  <script>
-    !function(f,b,e,v,n,t,s)
-    {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-    n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-    if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-    n.queue=[];t=b.createElement(e);t.async=!0;
-    t.src=v;s=b.getElementsByTagName(e)[0];
-    s.parentNode.insertBefore(t,s)}(window, document,'script',
-    'https://connect.facebook.net/en_US/fbevents.js');
-    fbq('init', '1740121744339013');
-  </script>
+  <!-- Meta Pixel Code -->
+<script>
+!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://facebook.net');
+fbq('init', '1740121744339013');
+fbq('track', 'PageView');
+fbq('track', 'Lead');
+</script>
+<noscript><img height="1" width="1" style="display:none"
+src="https://facebook.com"
+/></noscript>
+<!-- End Meta Pixel Code -->
   <noscript><img height="1" width="1" style="display:none" alt=""
-    src="https://www.facebook.com/tr?id=1740121744339013&ev=Lead&noscript=1"/></noscript>
+    src="https://www.facebook.com/tr?id=1740121744339013&ev=PageView&noscript=1"/></noscript>
 </head>
 <body class="ty-page">
 
@@ -169,13 +176,20 @@
         if (step2Label) step2Label.textContent = "We review your details & call you";
       }
 
-      // Meta Pixel: Lead event (only when the form was actually submitted; once per session)
-      if (!pendingLead && typeof fbq === "function") {
-        let alreadyTracked = false;
-        try { alreadyTracked = sessionStorage.getItem("aarambh_lead_tracked") === "true"; } catch (e) {}
-        if (!alreadyTracked) {
-          fbq("track", "Lead", { content_name: niche, page_url: window.location.href });
-          try { sessionStorage.setItem("aarambh_lead_tracked", "true"); } catch (e) {}
+      // Meta Pixel: Lead event. Fires only for a real submitted form (needs the event_id saved by script.js)
+      // and only once per lead. The same event_id is sent to Meta by the server (CAPI),
+      // so Meta merges the two into one lead.
+      let eventId = "";
+      try { eventId = sessionStorage.getItem("aarambh_lead_event_id") || ""; } catch (e) {}
+
+      if (!pendingLead && eventId && typeof fbq === "function") {
+        let lastTracked = "";
+        try { lastTracked = sessionStorage.getItem("aarambh_lead_tracked_id") || ""; } catch (e) {}
+        if (lastTracked !== eventId) {
+          fbq("track", "Lead",
+            { content_name: niche, page_url: window.location.href },
+            { eventID: eventId });
+          try { sessionStorage.setItem("aarambh_lead_tracked_id", eventId); } catch (e) {}
         }
       }
 
