@@ -2,7 +2,7 @@
 
 // 1. CONFIGURATION PLACEHOLDERS
 const WHATSAPP_NUMBER = "917016160667";
-const FORM_ENDPOINT = "https://script.google.com/macros/s/AKfycbxBBi-syzv55SUhbHkQoyqTMwlQDOd_Ho7aSch9yhJgNv9kSbHZKCRZfBn4-ivzXUNf/exec";
+const FORM_ENDPOINT = "/api/lead";
 const META_PIXEL_ID = "1740121744339013";
 const PORTFOLIO_URL = "https://instagram.com/aarambhagency";
 const TRUST_LINE_TEXT = "";
@@ -278,19 +278,19 @@ function initLeadForm(root) {
     payload.fbp = getCookie("_fbp");
     payload.fbc = getCookie("_fbc") || (params.get("fbclid") ? "fb.1." + Date.now() + "." + params.get("fbclid") : "");
     payload.user_agent = navigator.userAgent;
+    try { payload.external_id = localStorage.getItem("aarambh_xid") || ""; } catch (err) {}
 
     async function sendLead() {
       const controller = typeof AbortController === "function" ? new AbortController() : null;
       const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
       try {
-        await fetch(FORM_ENDPOINT, {
+        const res = await fetch(FORM_ENDPOINT, {
           method: "POST",
-          mode: "no-cors",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify(payload),
           signal: controller ? controller.signal : undefined
         });
-        return true;
+        return res.ok;
       } catch (err) {
         console.error("Submission failed:", err);
         return false;
@@ -319,6 +319,12 @@ function initLeadForm(root) {
       } else {
         const summary = Object.entries(answers).map(([k, v]) => `• ${k}: ${v}`).join("\n");
         sessionStorage.setItem("aarambh_pending_lead", summary);
+        const nm = (answers.full_name || "").trim().toLowerCase().split(/\s+/);
+        sessionStorage.setItem("aarambh_am", JSON.stringify({
+          ph: "91" + answers.whatsapp_number,
+          fn: nm[0] || "",
+          ln: nm.length > 1 ? nm[nm.length - 1] : ""
+        }));  
       }
     } catch (err) {}
 
