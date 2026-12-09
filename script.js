@@ -319,12 +319,6 @@ function initLeadForm(root) {
       } else {
         const summary = Object.entries(answers).map(([k, v]) => `• ${k}: ${v}`).join("\n");
         sessionStorage.setItem("aarambh_pending_lead", summary);
-        const nm = (answers.full_name || "").trim().toLowerCase().split(/\s+/);
-        sessionStorage.setItem("aarambh_am", JSON.stringify({
-          ph: "91" + answers.whatsapp_number,
-          fn: nm[0] || "",
-          ln: nm.length > 1 ? nm[nm.length - 1] : ""
-        }));  
       }
     } catch (err) {}
 
@@ -333,6 +327,12 @@ function initLeadForm(root) {
       try {
         sessionStorage.setItem("aarambh_lead_priority", leadPriority);
         sessionStorage.setItem("aarambh_lead_event_id", eventId);
+        const nm = (answers.full_name || "").trim().toLowerCase().split(/\s+/);
+        sessionStorage.setItem("aarambh_am", JSON.stringify({
+          ph: "91" + answers.whatsapp_number,
+          fn: nm[0] || "",
+          ln: nm.length > 1 ? nm[nm.length - 1] : ""
+        }));
       } catch (err) {}
     }
     window.location.href = `thank-you.html?niche=${encodeURIComponent(answers.business_type || "business")}`;
