@@ -661,6 +661,18 @@ h3, h4, h5 {
   font-weight: 500;
 }
 
+.hero-form-col {
+  width: 100%;
+  max-width: 100%;
+}
+
+@media (min-width: 901px) {
+  .hero-form-col {
+    max-width: 480px;
+    justify-self: end;
+  }
+}
+
 #form-top {
   scroll-margin-top: 76px;
   width: 100%;
@@ -673,9 +685,7 @@ h3, h4, h5 {
 
 @media (min-width: 901px) {
   #form-top {
-    max-width: 480px;
     padding: 32px;
-    justify-self: end;
   }
 }
 
@@ -2289,7 +2299,7 @@ h3, h4, h5 {
 }
 
 /* --------------------------------------------------------------------------
-   14. FORM SECTION (id="form", #F5F7FA Background, 4 Steps)
+   14. FORM SECTION (id="form", #F5F7FA Background, 8 Steps)
    -------------------------------------------------------------------------- */
 .form-section {
   background-color: var(--light);
@@ -2400,10 +2410,54 @@ h3, h4, h5 {
   margin-bottom: 16px;
 }
 
+.step-question + .options-grid,
+.step-question + .input-group {
+  margin-top: 10px;
+}
+
+.step-followup-field {
+  margin-top: 12px;
+}
+
+.step-field-label {
+  font-family: var(--font-heading);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--navy);
+  margin-bottom: 6px;
+  display: block;
+}
+
+.optional-tag {
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 0.88em;
+  color: var(--text);
+  opacity: 0.72;
+}
+
+.field-note {
+  font-size: 0.84rem;
+  color: var(--text);
+  opacity: 0.82;
+  margin-top: 6px;
+  line-height: 1.45;
+}
+
 .options-grid {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.options-grid--compact {
+  gap: 10px;
+}
+
+.options-grid--compact .btn-option {
+  min-height: 48px;
+  padding: 12px 16px;
 }
 
 .btn-option {
@@ -2561,6 +2615,25 @@ h3, h4, h5 {
   flex-direction: column;
   align-items: center;
   gap: 14px;
+}
+
+.form-container > .form-secondary-action {
+  max-width: 620px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.hero-section .form-secondary-action {
+  margin-top: 16px;
+}
+
+.hero-section .form-secondary-action .divider-text {
+  color: var(--white);
+}
+
+.hero-section .form-secondary-action .divider-text::before,
+.hero-section .form-secondary-action .divider-text::after {
+  background-color: rgba(255, 255, 255, 0.28);
 }
 
 .divider-text {
