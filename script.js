@@ -83,6 +83,8 @@ function initLeadForm(root) {
   const errName = root.querySelector('[data-error="full_name"]');
   const errPhone = root.querySelector('[data-error="whatsapp_number"]');
   const errBudget = root.querySelector('[data-error="ad_budget"]');
+  const emailInp = root.querySelector('input[name="email"]');
+  const errEmail = root.querySelector('[data-error="email"]');
 
   const waDirectBtn = root.querySelector(".form-wa-direct-btn");
   if (waDirectBtn) {
@@ -126,6 +128,23 @@ function initLeadForm(root) {
     return true;
   }
 
+  function validateEmail() {
+    const v = emailInp ? emailInp.value.trim().toLowerCase() : "";
+    if (!v) {
+      delete answers.email;
+      if (errEmail) errEmail.textContent = "";
+      return true;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) {
+      if (errEmail) errEmail.textContent = "Please enter a valid email, or leave it empty.";
+      if (emailInp) emailInp.focus();
+      return false;
+    }
+    answers.email = v;
+    if (errEmail) errEmail.textContent = "";
+    return true;
+  }
+
   if (btnNext1) {
     btnNext1.onclick = () => {
       if (validateName()) {
@@ -138,7 +157,7 @@ function initLeadForm(root) {
 
   if (btnNext2) {
     btnNext2.onclick = () => {
-      if (validatePhone()) {
+      if (validatePhone() && validateEmail()) {
         current = 3;
         updateUI();
       }
@@ -168,7 +187,17 @@ function initLeadForm(root) {
     });
   }
 
-  [nameInp, phoneInp].forEach((inp) => {
+  if (emailInp) {
+    emailInp.oninput = () => { if (errEmail) errEmail.textContent = ""; };
+    emailInp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (btnNext2) btnNext2.click();
+      }
+    });
+  }
+
+  [nameInp, phoneInp, emailInp].forEach((inp) => {
     if (inp) {
       inp.addEventListener("focus", () => {
         if (inp.dataset.skipFocusScroll) return;
@@ -233,6 +262,12 @@ function initLeadForm(root) {
       current = 2;
       updateUI();
       if (phoneInp) phoneInp.focus();
+      return;
+    }
+
+    if (!validateEmail()) {
+      current = 2;
+      updateUI();
       return;
     }
 
@@ -330,6 +365,7 @@ function initLeadForm(root) {
         const nm = (answers.full_name || "").trim().toLowerCase().split(/\s+/);
         sessionStorage.setItem("aarambh_am", JSON.stringify({
           ph: "91" + answers.whatsapp_number,
+          em: answers.email || "",
           fn: nm[0] || "",
           ln: nm.length > 1 ? nm[nm.length - 1] : ""
         }));
