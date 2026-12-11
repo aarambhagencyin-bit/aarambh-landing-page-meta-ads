@@ -136,6 +136,8 @@ fbq('track', 'PageView');
         <div class="hero-content">
           <span class="hero-kicker">Marketing agency</span>
 
+          <div id="google-rating-slot" class="g-badge-slot"></div>
+
           <h1 id="hero-heading" class="hero-title">
             Get More Customers from Facebook and Instagram Ads
           </h1>
@@ -151,7 +153,6 @@ fbq('track', 'PageView');
             <p class="hero-call-note">
               Free 30-minute call. Get 3 ways to improve your ads. No obligation.
             </p>
-            <div id="google-rating-slot" class="g-badge-slot"></div>
           </div>
 
           <div class="hero-trust-strip" id="hero-trust-strip">
@@ -1293,9 +1294,16 @@ fbq('track', 'PageView');
        ===================================================================== -->
   <div class="sticky-bottom-bar hidden-sticky" id="sticky-bar" aria-label="Quick Actions">
     <div class="sticky-container">
-      <a href="#form" class="btn btn-cta btn-sticky" id="sticky-audit-btn">
-        Book My Free Call
-      </a>
+      <div class="sticky-cta-wrap">
+        <div class="sticky-urgency" id="sticky-urgency">
+          <span class="sticky-countdown" id="sticky-countdown">05:00</span>
+          <span class="sticky-urgency-sep" id="sticky-urgency-sep" aria-hidden="true">·</span>
+          <span class="sticky-slots" id="sticky-slots">Only 2 slots left</span>
+        </div>
+        <a href="#form" class="btn btn-cta btn-sticky" id="sticky-audit-btn">
+          Book My Free Call
+        </a>
+      </div>
       <a href="https://wa.me/917016160667" class="btn btn-wa btn-sticky" id="sticky-wa-btn" target="_blank" rel="noopener">
         Message Us on WhatsApp
       </a>
