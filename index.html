@@ -143,7 +143,7 @@ fbq('track', 'PageView');
           </h1>
 
           <p class="hero-subline">
-            We make your ads, show them to the right people and bring their enquiries to your WhatsApp. For business owners who want more than likes.
+            We get your business in front of the right people and bring potential customers straight to you. For business owners who want more than likes.
           </p>
 
           <div class="hero-actions">
@@ -173,13 +173,13 @@ fbq('track', 'PageView');
 
           <div class="form-progress-wrap" aria-live="polite">
             <div class="progress-info">
-              <span class="step-indicator" id="top-step-indicator">Step 1 of 8</span>
+              <span class="step-indicator" id="top-step-indicator">Step 1 of 9</span>
               <button type="button" class="btn-back" id="top-btn-back" style="display: none;" aria-label="Go back to previous step">
                 ← Back
               </button>
             </div>
-            <div class="progress-track" role="progressbar" id="top-progress-bar-track" aria-valuenow="13" aria-valuemin="0" aria-valuemax="100">
-              <div class="progress-bar" id="top-progress-bar" style="width: 13%;"></div>
+            <div class="progress-track" role="progressbar" id="top-progress-bar-track" aria-valuenow="11" aria-valuemin="0" aria-valuemax="100">
+              <div class="progress-bar" id="top-progress-bar" style="width: 11%;"></div>
             </div>
           </div>
 
@@ -203,10 +203,27 @@ fbq('track', 'PageView');
               </div>
             </div>
 
-            <!-- STEP 2: Business Type + Business Name & City -->
+            <!-- STEP 2: WhatsApp Number -->
             <div class="form-step" data-step="2" id="top-step-2">
+              <div class="step-fieldset">
+                <label for="top-whatsapp_number" class="step-question">Nice to meet you, <span class="js-lead-name">there</span>! What's your WhatsApp number?</label>
+                <p class="step-hint">We'll call you on WhatsApp with your free plan.</p>
+                <div class="input-group">
+                  <div class="phone-input-wrap">
+                    <span class="phone-prefix" aria-label="Country Code India">+91</span>
+                    <input type="tel" id="top-whatsapp_number" name="whatsapp_number" class="form-input phone-field" placeholder="98765 43210" maxlength="10" inputmode="tel" required autocomplete="tel">
+                  </div>
+                  <span class="inline-error" id="top-error-whatsapp_number" data-error="whatsapp_number" role="alert"></span>
+                  <p class="field-note">By continuing, you agree we may save your details and contact you on WhatsApp about this enquiry. <a href="privacy.html" target="_blank" rel="noopener" style="text-decoration: underline; text-underline-offset: 2px;">Privacy Policy</a></p>
+                </div>
+                <button type="button" class="btn btn-next" id="top-btn-next-2" data-next="3">Continue →</button>
+              </div>
+            </div>
+
+            <!-- STEP 3: Business Type + Business Name & City -->
+            <div class="form-step" data-step="3" id="top-step-3">
               <fieldset class="step-fieldset">
-                <legend class="step-question">Nice to meet you, <span class="js-lead-name">there</span>! What kind of business do you run?</legend>
+                <legend class="step-question"><span class="js-lead-name">there</span>, what kind of business do you run?</legend>
                 <div class="options-grid options-grid--compact">
                   <button type="button" class="btn-option" data-name="business_type" data-value="Jewellery" data-no-auto="true">
                     <span class="opt-label">Jewellery</span>
@@ -237,11 +254,11 @@ fbq('track', 'PageView');
                 <input type="text" id="top-business_name_city" name="business_name_city" class="form-input" placeholder="e.g. Shree Jewellers, Surat" required autocomplete="organization">
                 <span class="inline-error" id="top-error-business_name_city" data-error="business_name_city" role="alert"></span>
               </div>
-              <button type="button" class="btn btn-next" id="top-btn-next-2" data-next="3">Continue →</button>
+              <button type="button" class="btn btn-next" id="top-btn-next-3" data-next="4">Continue →</button>
             </div>
 
-            <!-- STEP 3: Current Meta Ads Situation -->
-            <div class="form-step" data-step="3" id="top-step-3">
+            <!-- STEP 4: Current Meta Ads Situation -->
+            <div class="form-step" data-step="4" id="top-step-4">
               <fieldset class="step-fieldset">
                 <legend class="step-question"><span class="js-lead-name">there</span>, are you running Meta ads right now?</legend>
                 <div class="options-grid">
@@ -262,8 +279,8 @@ fbq('track', 'PageView');
               </fieldset>
             </div>
 
-            <!-- STEP 4: Main Goal -->
-            <div class="form-step" data-step="4" id="top-step-4">
+            <!-- STEP 5: Main Goal -->
+            <div class="form-step" data-step="5" id="top-step-5">
               <fieldset class="step-fieldset">
                 <legend class="step-question">What would make the biggest difference for you, <span class="js-lead-name">there</span>?</legend>
                 <div class="options-grid">
@@ -284,8 +301,8 @@ fbq('track', 'PageView');
               </fieldset>
             </div>
 
-            <!-- STEP 5: Monthly Ad Budget -->
-            <div class="form-step" data-step="5" id="top-step-5">
+            <!-- STEP 6: Monthly Ad Budget -->
+            <div class="form-step" data-step="6" id="top-step-6">
               <fieldset class="step-fieldset">
                 <legend class="step-question"><span class="js-lead-name">there</span>, how much can you invest in ads each month?</legend>
                 <p class="step-hint">This is paid to Meta and is separate from our fee. It helps us plan what's realistic for you.</p>
@@ -310,8 +327,8 @@ fbq('track', 'PageView');
               </fieldset>
             </div>
 
-            <!-- STEP 6: Start Timing -->
-            <div class="form-step" data-step="6" id="top-step-6">
+            <!-- STEP 7: Start Timing -->
+            <div class="form-step" data-step="7" id="top-step-7">
               <fieldset class="step-fieldset">
                 <legend class="step-question">Almost done, <span class="js-lead-name">there</span>. When do you want to start?</legend>
                 <div class="options-grid">
@@ -332,8 +349,8 @@ fbq('track', 'PageView');
               </fieldset>
             </div>
 
-            <!-- STEP 7: Decision Maker -->
-            <div class="form-step" data-step="7" id="top-step-7">
+            <!-- STEP 8: Decision Maker -->
+            <div class="form-step" data-step="8" id="top-step-8">
               <fieldset class="step-fieldset">
                 <legend class="step-question">Are you the one who decides on marketing?</legend>
                 <div class="options-grid">
@@ -351,21 +368,13 @@ fbq('track', 'PageView');
               </fieldset>
             </div>
 
-            <!-- STEP 8: Contact Details & Submit -->
-            <div class="form-step" data-step="8" id="top-step-8">
+            <!-- STEP 9: Contact Details & Submit -->
+            <div class="form-step" data-step="9" id="top-step-9">
               <fieldset class="step-fieldset">
                 <legend class="step-question">Where should we send your free plan, <span class="js-lead-name">there</span>?</legend>
                 <div class="input-group">
-                  <label for="top-whatsapp_number" class="step-field-label">WhatsApp number <span class="required">*</span></label>
-                  <div class="phone-input-wrap">
-                    <span class="phone-prefix" aria-label="Country Code India">+91</span>
-                    <input type="tel" id="top-whatsapp_number" name="whatsapp_number" class="form-input phone-field" placeholder="98765 43210" maxlength="10" inputmode="tel" required autocomplete="tel">
-                  </div>
-                  <span class="inline-error" id="top-error-whatsapp_number" data-error="whatsapp_number" role="alert"></span>
-                </div>
-                <div class="input-group">
-                  <label for="top-email" class="step-field-label">Email address <span class="required">*</span></label>
-                  <input type="email" id="top-email" name="email" class="form-input" placeholder="you@business.com" inputmode="email" required autocomplete="email">
+                  <label for="top-email" class="step-field-label">Email address <span class="optional-tag">(optional)</span></label>
+                  <input type="email" id="top-email" name="email" class="form-input" placeholder="you@business.com" inputmode="email" autocomplete="email">
                   <span class="inline-error" id="top-error-email" data-error="email" role="alert"></span>
                   <p class="field-note">We use your details only to contact you about this enquiry.</p>
                 </div>
@@ -991,7 +1000,7 @@ fbq('track', 'PageView');
     </section>
 
     <!-- =====================================================================
-         9. FORM (id="form", #F5F7FA Background, 8 Steps)
+         9. FORM (id="form", #F5F7FA Background, 9 Steps)
          ===================================================================== -->
     <section class="section form-section" id="form" aria-labelledby="main-form-heading">
       <div class="container form-container">
@@ -1008,17 +1017,17 @@ fbq('track', 'PageView');
           <!-- Progress Bar & Step Counter -->
           <div class="form-progress-wrap" aria-live="polite">
             <div class="progress-info">
-              <span class="step-indicator" id="main-step-indicator">Step 1 of 8</span>
+              <span class="step-indicator" id="main-step-indicator">Step 1 of 9</span>
               <button type="button" class="btn-back" id="main-btn-back" style="display: none;" aria-label="Go back to previous step">
                 ← Back
               </button>
             </div>
-            <div class="progress-track" role="progressbar" id="main-progress-bar-track" aria-valuenow="13" aria-valuemin="0" aria-valuemax="100">
-              <div class="progress-bar" id="main-progress-bar" style="width: 13%;"></div>
+            <div class="progress-track" role="progressbar" id="main-progress-bar-track" aria-valuenow="11" aria-valuemin="0" aria-valuemax="100">
+              <div class="progress-bar" id="main-progress-bar" style="width: 11%;"></div>
             </div>
           </div>
 
-          <!-- 8-Step Form -->
+          <!-- 9-Step Form -->
           <form id="main-lead-form" class="multi-step-form" novalidate>
 
             <!-- Honeypot anti-bot hidden input (Leave empty) -->
@@ -1040,10 +1049,27 @@ fbq('track', 'PageView');
               </div>
             </div>
 
-            <!-- STEP 2: Business Type + Business Name & City -->
+            <!-- STEP 2: WhatsApp Number -->
             <div class="form-step" data-step="2" id="main-step-2">
+              <div class="step-fieldset">
+                <label for="main-whatsapp_number" class="step-question">Nice to meet you, <span class="js-lead-name">there</span>! What's your WhatsApp number?</label>
+                <p class="step-hint">We'll call you on WhatsApp with your free plan.</p>
+                <div class="input-group">
+                  <div class="phone-input-wrap">
+                    <span class="phone-prefix" aria-label="Country Code India">+91</span>
+                    <input type="tel" id="main-whatsapp_number" name="whatsapp_number" class="form-input phone-field" placeholder="98765 43210" maxlength="10" inputmode="tel" required autocomplete="tel">
+                  </div>
+                  <span class="inline-error" id="main-error-whatsapp_number" data-error="whatsapp_number" role="alert"></span>
+                  <p class="field-note">By continuing, you agree we may save your details and contact you on WhatsApp about this enquiry. <a href="privacy.html" target="_blank" rel="noopener" style="text-decoration: underline; text-underline-offset: 2px;">Privacy Policy</a></p>
+                </div>
+                <button type="button" class="btn btn-next" id="main-btn-next-2" data-next="3">Continue →</button>
+              </div>
+            </div>
+
+            <!-- STEP 3: Business Type + Business Name & City -->
+            <div class="form-step" data-step="3" id="main-step-3">
               <fieldset class="step-fieldset">
-                <legend class="step-question">Nice to meet you, <span class="js-lead-name">there</span>! What kind of business do you run?</legend>
+                <legend class="step-question"><span class="js-lead-name">there</span>, what kind of business do you run?</legend>
                 <div class="options-grid options-grid--compact">
                   <button type="button" class="btn-option" data-name="business_type" data-value="Jewellery" data-no-auto="true">
                     <span class="opt-label">Jewellery</span>
@@ -1074,11 +1100,11 @@ fbq('track', 'PageView');
                 <input type="text" id="main-business_name_city" name="business_name_city" class="form-input" placeholder="e.g. Shree Jewellers, Surat" required autocomplete="organization">
                 <span class="inline-error" id="main-error-business_name_city" data-error="business_name_city" role="alert"></span>
               </div>
-              <button type="button" class="btn btn-next" id="main-btn-next-2" data-next="3">Continue →</button>
+              <button type="button" class="btn btn-next" id="main-btn-next-3" data-next="4">Continue →</button>
             </div>
 
-            <!-- STEP 3: Current Meta Ads Situation -->
-            <div class="form-step" data-step="3" id="main-step-3">
+            <!-- STEP 4: Current Meta Ads Situation -->
+            <div class="form-step" data-step="4" id="main-step-4">
               <fieldset class="step-fieldset">
                 <legend class="step-question"><span class="js-lead-name">there</span>, are you running Meta ads right now?</legend>
                 <div class="options-grid">
@@ -1099,8 +1125,8 @@ fbq('track', 'PageView');
               </fieldset>
             </div>
 
-            <!-- STEP 4: Main Goal -->
-            <div class="form-step" data-step="4" id="main-step-4">
+            <!-- STEP 5: Main Goal -->
+            <div class="form-step" data-step="5" id="main-step-5">
               <fieldset class="step-fieldset">
                 <legend class="step-question">What would make the biggest difference for you, <span class="js-lead-name">there</span>?</legend>
                 <div class="options-grid">
@@ -1121,8 +1147,8 @@ fbq('track', 'PageView');
               </fieldset>
             </div>
 
-            <!-- STEP 5: Monthly Ad Budget -->
-            <div class="form-step" data-step="5" id="main-step-5">
+            <!-- STEP 6: Monthly Ad Budget -->
+            <div class="form-step" data-step="6" id="main-step-6">
               <fieldset class="step-fieldset">
                 <legend class="step-question"><span class="js-lead-name">there</span>, how much can you invest in ads each month?</legend>
                 <p class="step-hint">This is paid to Meta and is separate from our fee. It helps us plan what's realistic for you.</p>
@@ -1147,8 +1173,8 @@ fbq('track', 'PageView');
               </fieldset>
             </div>
 
-            <!-- STEP 6: Start Timing -->
-            <div class="form-step" data-step="6" id="main-step-6">
+            <!-- STEP 7: Start Timing -->
+            <div class="form-step" data-step="7" id="main-step-7">
               <fieldset class="step-fieldset">
                 <legend class="step-question">Almost done, <span class="js-lead-name">there</span>. When do you want to start?</legend>
                 <div class="options-grid">
@@ -1169,8 +1195,8 @@ fbq('track', 'PageView');
               </fieldset>
             </div>
 
-            <!-- STEP 7: Decision Maker -->
-            <div class="form-step" data-step="7" id="main-step-7">
+            <!-- STEP 8: Decision Maker -->
+            <div class="form-step" data-step="8" id="main-step-8">
               <fieldset class="step-fieldset">
                 <legend class="step-question">Are you the one who decides on marketing?</legend>
                 <div class="options-grid">
@@ -1188,21 +1214,13 @@ fbq('track', 'PageView');
               </fieldset>
             </div>
 
-            <!-- STEP 8: Contact Details & Submit -->
-            <div class="form-step" data-step="8" id="main-step-8">
+            <!-- STEP 9: Contact Details & Submit -->
+            <div class="form-step" data-step="9" id="main-step-9">
               <fieldset class="step-fieldset">
                 <legend class="step-question">Where should we send your free plan, <span class="js-lead-name">there</span>?</legend>
                 <div class="input-group">
-                  <label for="main-whatsapp_number" class="step-field-label">WhatsApp number <span class="required">*</span></label>
-                  <div class="phone-input-wrap">
-                    <span class="phone-prefix" aria-label="Country Code India">+91</span>
-                    <input type="tel" id="main-whatsapp_number" name="whatsapp_number" class="form-input phone-field" placeholder="98765 43210" maxlength="10" inputmode="tel" required autocomplete="tel">
-                  </div>
-                  <span class="inline-error" id="main-error-whatsapp_number" data-error="whatsapp_number" role="alert"></span>
-                </div>
-                <div class="input-group">
-                  <label for="main-email" class="step-field-label">Email address <span class="required">*</span></label>
-                  <input type="email" id="main-email" name="email" class="form-input" placeholder="you@business.com" inputmode="email" required autocomplete="email">
+                  <label for="main-email" class="step-field-label">Email address <span class="optional-tag">(optional)</span></label>
+                  <input type="email" id="main-email" name="email" class="form-input" placeholder="you@business.com" inputmode="email" autocomplete="email">
                   <span class="inline-error" id="main-error-email" data-error="email" role="alert"></span>
                   <p class="field-note">We use your details only to contact you about this enquiry.</p>
                 </div>
