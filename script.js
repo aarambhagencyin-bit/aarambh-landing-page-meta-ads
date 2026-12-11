@@ -58,12 +58,47 @@ function buildWhatsAppUrl(msg) {
   return `https://wa.me/${phone}?text=${encodeURIComponent(msg || "Hi Aarambh Agency, I would like to book a free call about Facebook and Instagram ads for my business.")}`;
 }
 
-// 4. MULTI-STEP FORM ENGINE (8 Steps)
+// 4. MULTI-STEP FORM ENGINE (9 Steps)
 let isSubmittingLead = false;
+let sessionLeadIdFallback = "";
+let lastPartialSentFallback = "";
+
+function getLeadId() {
+  try {
+    const existing = sessionStorage.getItem("aarambh_lead_id");
+    if (existing) return existing;
+    const created = "pl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
+    sessionStorage.setItem("aarambh_lead_id", created);
+    return created;
+  } catch (err) {
+    if (!sessionLeadIdFallback) {
+      sessionLeadIdFallback = "pl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
+    }
+    return sessionLeadIdFallback;
+  }
+}
+
+function hasValidFormEndpoint() {
+  return (
+    typeof FORM_ENDPOINT === "string" &&
+    FORM_ENDPOINT.trim() !== "" &&
+    !FORM_ENDPOINT.includes("YOUR_ENDPOINT_HERE")
+  );
+}
+
+function applyLeadTrackingFields(target, params) {
+  ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid"].forEach((k) => {
+    target[k] = params.get(k) || (k === "utm_source" ? "direct" : "none");
+  });
+  target.fbp = getCookie("_fbp");
+  target.fbc = getCookie("_fbc") || (params.get("fbclid") ? "fb.1." + Date.now() + "." + params.get("fbclid") : "");
+  target.user_agent = navigator.userAgent;
+  try { target.external_id = localStorage.getItem("aarambh_xid") || ""; } catch (err) {}
+}
 
 function initLeadForm(root) {
   if (!root) return;
-  const TOTAL = 8;
+  const TOTAL = 9;
   let current = 1;
   let autoAdvanceTimer = null;
   const answers = {};
@@ -77,6 +112,7 @@ function initLeadForm(root) {
   const btnSubmit = root.querySelector(".btn-submit");
   const btnNext1 = root.querySelector('[data-next="2"]');
   const btnNext2 = root.querySelector('[data-next="3"]');
+  const btnNext3 = root.querySelector('[data-next="4"]');
   if (!form) return;
 
   const hp = root.querySelector('input[name="company_fax_hp"]');
@@ -162,12 +198,12 @@ function initLeadForm(root) {
   function validateEmail(shouldFocus = true) {
     const v = emailInp ? emailInp.value.trim().toLowerCase() : "";
     if (!v) {
-      if (errEmail) errEmail.textContent = "Please enter your email address.";
-      if (shouldFocus && emailInp) emailInp.focus();
-      return false;
+      answers.email = "";
+      if (errEmail) errEmail.textContent = "";
+      return true;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) {
-      if (errEmail) errEmail.textContent = "Please enter a valid email address.";
+      if (errEmail) errEmail.textContent = "Please enter a valid email address, or leave it empty.";
       if (shouldFocus && emailInp) emailInp.focus();
       return false;
     }
@@ -176,21 +212,79 @@ function initLeadForm(root) {
     return true;
   }
 
+  function sendPartialLead() {
+    if (!hasValidFormEndpoint()) return;
+
+    const dedupeKey = JSON.stringify({
+      full_name: answers.full_name,
+      whatsapp_number: answers.whatsapp_number
+    });
+    let lastSent = lastPartialSentFallback;
+    try {
+      lastSent = sessionStorage.getItem("aarambh_partial_sent") || lastPartialSentFallback;
+    } catch (err) {}
+    if (lastSent === dedupeKey) return;
+
+    lastPartialSentFallback = dedupeKey;
+    try {
+      sessionStorage.setItem("aarambh_partial_sent", dedupeKey);
+    } catch (err) {}
+
+    const params = new URLSearchParams(window.location.search);
+    const partialPayload = {
+      lead_stage: "partial",
+      lead_id: getLeadId(),
+      full_name: answers.full_name,
+      whatsapp_number: "+91" + answers.whatsapp_number,
+      form_location: formLocation,
+      page_url: window.location.href,
+      submitted_at: "",
+      company_fax_hp: hp ? hp.value : ""
+    };
+    applyLeadTrackingFields(partialPayload, params);
+
+    try {
+      fetch(FORM_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(partialPayload),
+        keepalive: true
+      }).catch(() => {});
+    } catch (err) {}
+  }
+
   if (btnNext1) {
     btnNext1.onclick = () => {
       if (validateName()) {
         current = 2;
         updateUI();
+        if (phoneInp) phoneInp.focus();
       }
     };
   }
 
   if (btnNext2) {
     btnNext2.onclick = () => {
+      if (!validateName(false)) {
+        current = 1;
+        updateUI();
+        if (nameInp) nameInp.focus();
+        return;
+      }
+      if (validatePhone()) {
+        sendPartialLead();
+        current = 3;
+        updateUI();
+      }
+    };
+  }
+
+  if (btnNext3) {
+    btnNext3.onclick = () => {
       const bizTypeOk = validateBusinessType();
       const bizNameOk = validateBusinessNameCity(bizTypeOk);
       if (bizTypeOk && bizNameOk) {
-        current = 3;
+        current = 4;
         updateUI();
       }
     };
@@ -211,7 +305,7 @@ function initLeadForm(root) {
     bizNameCityInp.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
-        if (btnNext2) btnNext2.click();
+        if (btnNext3) btnNext3.click();
       }
     });
   }
@@ -221,6 +315,12 @@ function initLeadForm(root) {
       phoneInp.value = phoneInp.value.replace(/\D/g, "").slice(0, 10);
       if (errPhone) errPhone.textContent = "";
     };
+    phoneInp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (btnNext2) btnNext2.click();
+      }
+    });
   }
 
   if (emailInp) {
@@ -260,7 +360,7 @@ function initLeadForm(root) {
         if (current === btnStep && current < TOTAL) {
           current++;
           updateUI();
-          if (current === TOTAL && phoneInp) phoneInp.focus();
+          if (current === TOTAL && emailInp) emailInp.focus();
         }
       }, 180);
     };
@@ -295,52 +395,56 @@ function initLeadForm(root) {
       return;
     }
 
+    if (!validatePhone(false)) {
+      current = 2;
+      updateUI();
+      if (phoneInp) phoneInp.focus();
+      return;
+    }
+
     const bizTypeOk = validateBusinessType();
     const bizNameOk = validateBusinessNameCity(false);
     if (!bizTypeOk || !bizNameOk) {
-      current = 2;
+      current = 3;
       updateUI();
       if (bizTypeOk && !bizNameOk && bizNameCityInp) bizNameCityInp.focus();
       return;
     }
 
     if (!answers.ads_situation) {
-      current = 3;
-      updateUI();
-      return;
-    }
-
-    if (!answers.main_goal) {
       current = 4;
       updateUI();
       return;
     }
 
-    if (!answers.ad_budget) {
+    if (!answers.main_goal) {
       current = 5;
       updateUI();
       return;
     }
 
-    if (!answers.start_timing) {
+    if (!answers.ad_budget) {
       current = 6;
       updateUI();
       return;
     }
 
-    if (!answers.decision_maker) {
+    if (!answers.start_timing) {
       current = 7;
       updateUI();
       return;
     }
 
-    const phoneOk = validatePhone(false);
-    const emailOk = validateEmail(false);
-    if (!phoneOk || !emailOk) {
+    if (!answers.decision_maker) {
       current = 8;
       updateUI();
-      if (!phoneOk && phoneInp) phoneInp.focus();
-      else if (!emailOk && emailInp) emailInp.focus();
+      return;
+    }
+
+    if (!validateEmail(false)) {
+      current = 9;
+      updateUI();
+      if (emailInp) emailInp.focus();
       return;
     }
 
@@ -359,25 +463,20 @@ function initLeadForm(root) {
     const params = new URLSearchParams(window.location.search);
     const payload = {
       ...answers,
+      lead_id: getLeadId(),
+      lead_stage: "complete",
       lead_priority: leadPriority,
       form_location: formLocation,
       page_url: window.location.href,
       submitted_at: new Date().toISOString()
     };
-    ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid"].forEach((k) => {
-      payload[k] = params.get(k) || (k === "utm_source" ? "direct" : "none");
-    });
-
     payload.whatsapp_number = "+91" + payload.whatsapp_number;
 
     // Same event_id goes to the server (CAPI via Apps Script) and to the Pixel on thank-you.html,
     // so Meta counts one lead instead of two.
     const eventId = "lead_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
     payload.event_id = eventId;
-    payload.fbp = getCookie("_fbp");
-    payload.fbc = getCookie("_fbc") || (params.get("fbclid") ? "fb.1." + Date.now() + "." + params.get("fbclid") : "");
-    payload.user_agent = navigator.userAgent;
-    try { payload.external_id = localStorage.getItem("aarambh_xid") || ""; } catch (err) {}
+    applyLeadTrackingFields(payload, params);
 
     async function sendLead() {
       const controller = typeof AbortController === "function" ? new AbortController() : null;
@@ -398,10 +497,7 @@ function initLeadForm(root) {
       }
     }
 
-    const hasValidEndpoint =
-      typeof FORM_ENDPOINT === "string" &&
-      FORM_ENDPOINT.trim() !== "" &&
-      !FORM_ENDPOINT.includes("YOUR_ENDPOINT_HERE");
+    const hasValidEndpoint = hasValidFormEndpoint();
 
     let submitted = false;
     if (hasValidEndpoint) {
