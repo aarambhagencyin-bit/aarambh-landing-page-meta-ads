@@ -8,7 +8,8 @@ const PORTFOLIO_URL = "https://instagram.com/aarambhagency";
 const TRUST_LINE_TEXT = "";
 
 const GOOGLE_RATING = "4.5";
-const GOOGLE_REVIEW_COUNT = 4;
+const GOOGLE_REVIEW_COUNT = "80+";
+const SLOTS_LEFT = 2;
 const GOOGLE_REVIEWS_URL = "https://g.page/r/CXaL0WOpWoEKEBM";
 const GOOGLE_WRITE_REVIEW_URL = "https://g.page/r/CXaL0WOpWoEKEBM/review";
 
@@ -854,6 +855,53 @@ window.addEventListener("keydown", (e) => {
   const heroEl = $("hero");
   const formEl = $("form");            // the bottom form section
   const stickyWa = $("sticky-wa-btn");
+  const stickyCountdown = $("sticky-countdown");
+  const stickyUrgencySep = $("sticky-urgency-sep");
+  const stickySlots = $("sticky-slots");
+
+  if (stickySlots) {
+    stickySlots.textContent = `Only ${SLOTS_LEFT} ${SLOTS_LEFT === 1 ? "slot" : "slots"} left`;
+  }
+
+  if (stickyCountdown) {
+    const STORAGE_KEY = "aarambh_sticky_countdown_end";
+    const DURATION_MS = 5 * 60 * 1000;
+    let endTime = 0;
+
+    try {
+      const saved = parseInt(sessionStorage.getItem(STORAGE_KEY) || "", 10);
+      if (Number.isFinite(saved) && saved > 0) {
+        endTime = saved;
+      } else {
+        endTime = Date.now() + DURATION_MS;
+        sessionStorage.setItem(STORAGE_KEY, String(endTime));
+      }
+    } catch (err) {
+      endTime = Date.now() + DURATION_MS;
+    }
+
+    let timerId = null;
+    function renderCountdown() {
+      const remainingSec = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
+      if (remainingSec <= 0) {
+        stickyCountdown.hidden = true;
+        if (stickyUrgencySep) stickyUrgencySep.hidden = true;
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+        return;
+      }
+      const mins = String(Math.floor(remainingSec / 60)).padStart(2, "0");
+      const secs = String(remainingSec % 60).padStart(2, "0");
+      stickyCountdown.textContent = `${mins}:${secs}`;
+    }
+
+    renderCountdown();
+    if (endTime > Date.now()) {
+      timerId = setInterval(renderCountdown, 1000);
+    }
+  }
 
   if (stickyWa) {
     stickyWa.href = buildWhatsAppUrl();
