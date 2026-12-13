@@ -62,6 +62,24 @@ function buildWhatsAppUrl(msg) {
 let isSubmittingLead = false;
 let sessionLeadIdFallback = "";
 let lastPartialSentFallback = "";
+let leadEventIdFallback = "";
+
+// One Meta event_id per lead. It is created when name + number are saved (step 2) and reused when the form is
+// finished, so Meta counts the same person once even though the server event is sent first.
+function getLeadEventId() {
+  try {
+    const existing = sessionStorage.getItem("aarambh_partial_event_id");
+    if (existing) return existing;
+    const created = "lead_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
+    sessionStorage.setItem("aarambh_partial_event_id", created);
+    return created;
+  } catch (err) {
+    if (!leadEventIdFallback) {
+      leadEventIdFallback = "lead_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
+    }
+    return leadEventIdFallback;
+  }
+}
 
 function getLeadId() {
   try {
@@ -234,6 +252,7 @@ function initLeadForm(root) {
     const partialPayload = {
       lead_stage: "partial",
       lead_id: getLeadId(),
+      event_id: getLeadEventId(),
       full_name: answers.full_name,
       whatsapp_number: "+91" + answers.whatsapp_number,
       form_location: formLocation,
@@ -474,7 +493,7 @@ function initLeadForm(root) {
 
     // Same event_id goes to the server (CAPI via Apps Script) and to the Pixel on thank-you.html,
     // so Meta counts one lead instead of two.
-    const eventId = "lead_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
+    const eventId = getLeadEventId();
     payload.event_id = eventId;
     applyLeadTrackingFields(payload, params);
 
@@ -537,6 +556,9 @@ function initLeadForm(root) {
       try {
         sessionStorage.setItem("aarambh_lead_priority", leadPriority);
         sessionStorage.setItem("aarambh_lead_event_id", eventId);
+        sessionStorage.removeItem("aarambh_lead_id");
+        sessionStorage.removeItem("aarambh_partial_event_id");
+        sessionStorage.removeItem("aarambh_partial_sent");
         sessionStorage.setItem("aarambh_lead_name", (answers.full_name || "").trim().split(/\s+/)[0] || "");
         const nm = (answers.full_name || "").trim().toLowerCase().split(/\s+/);
         sessionStorage.setItem("aarambh_am", JSON.stringify({
