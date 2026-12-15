@@ -1,0 +1,87 @@
+/* ==========================================================================
+   RECENT BOOKINGS NOTIFICATION — Top-Center Pill Banner
+   ========================================================================== */
+.rbn-banner {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  z-index: 1000;
+  box-sizing: border-box;
+  width: calc(100% - 40px);
+  max-width: 550px;
+  min-height: 52px;
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #FFFFFF;
+  border: 1px solid rgba(17, 24, 39, 0.45);
+  border-radius: 17px;
+  box-shadow: 0 8px 28px rgba(11, 31, 58, 0.14);
+  font-family: var(--font-heading, "Plus Jakarta Sans", "Inter", system-ui, sans-serif);
+  text-align: center;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  pointer-events: none;
+  transition: opacity 340ms ease-out, transform 340ms ease-out;
+}
+
+.rbn-banner.rbn-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+
+.rbn-banner.rbn-exiting {
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  pointer-events: none;
+  transition: opacity 320ms ease-in, transform 320ms ease-in;
+}
+
+.rbn-banner.rbn-no-transition {
+  transition: none !important;
+}
+
+.rbn-text {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #20202A;
+  letter-spacing: -0.01em;
+  overflow-wrap: break-word;
+}
+
+.rbn-highlight {
+  font-weight: 700;
+  color: #FBBC04;
+}
+
+.rbn-middle {
+  font-weight: 500;
+  color: #20202A;
+}
+
+@media (min-width: 768px) {
+  .rbn-banner {
+    top: 35px;
+    width: 550px;
+    min-height: 58px;
+    padding: 12px 24px;
+    border-radius: 19px;
+  }
+
+  .rbn-text {
+    font-size: 16.5px;
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rbn-banner,
+  .rbn-banner.rbn-exiting {
+    transform: translate(-50%, 0);
+    transition: opacity 200ms linear;
+  }
+}
