@@ -210,7 +210,7 @@
           try { lastTracked = sessionStorage.getItem("aarambh_lead_tracked_id") || ""; } catch (e) {}
           if (lastTracked !== eventId) {
             fbq("track", "Lead",
-              { content_name: niche, page_url: window.location.href },
+              { content_name: niche, service: "meta_ads", page_url: window.location.href },
               { eventID: eventId });
             try { sessionStorage.setItem("aarambh_lead_tracked_id", eventId); } catch (e) {}
           }
