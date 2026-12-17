@@ -645,6 +645,7 @@ const lightboxBody = $("lightbox-body");
 const lightboxCaption = $("lightbox-caption");
 const lightboxClose = $("lightbox-close");
 const lightboxBackdrop = $("lightbox-backdrop");
+let lastLightboxTrigger = null;
 
 // REELS COLLECTION (Our Highlights: 10 fixed 9:16 reels)
 const REELS = [
@@ -707,7 +708,10 @@ function openReelLightbox(item) {
   pauseAllReelPreviews();
 
   const dialog = lightbox.querySelector(".lightbox-dialog");
-  if (dialog) dialog.classList.add("reel-dialog");
+  if (dialog) {
+    dialog.classList.remove("proof-dialog");
+    dialog.classList.add("reel-dialog");
+  }
 
   const prefix = item.prefix || "reel";
   const fullSrc = `assets/reels/${prefix}${item.n}-full.mp4`;
@@ -742,8 +746,47 @@ function openLightbox(item) {
   if (!lightbox || !lightboxBody) return;
   pauseAllReelPreviews();
 
+  lastLightboxTrigger = (item && item.trigger) || document.activeElement;
+
   const dialog = lightbox.querySelector(".lightbox-dialog");
-  if (dialog) dialog.classList.remove("reel-dialog");
+  if (dialog) {
+    dialog.classList.remove("reel-dialog", "proof-dialog");
+  }
+
+  if (item && item.type === "proof") {
+    if (dialog) dialog.classList.add("proof-dialog");
+    if (lightboxCaption) {
+      lightboxCaption.innerHTML = "";
+      lightboxCaption.style.display = "none";
+    }
+    lightboxBody.innerHTML = "";
+    const proofImg = document.createElement("img");
+    proofImg.src = item.media;
+    proofImg.alt = item.alt || "Meta Ads Manager screenshot";
+    proofImg.className = "lightbox-proof-img";
+    lightboxBody.appendChild(proofImg);
+
+    const scrollToCostPerResult = () => {
+      if (!lightboxBody || lightbox.hidden) return;
+      const targetLeft = Math.max(0, Math.round(lightboxBody.scrollWidth * 0.575 - lightboxBody.clientWidth / 2));
+      lightboxBody.scrollLeft = targetLeft;
+      lightboxBody.scrollTop = 0;
+    };
+
+    lightbox.hidden = false;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+
+    if (!proofImg.complete) {
+      proofImg.addEventListener("load", scrollToCostPerResult, { once: true });
+    }
+    requestAnimationFrame(() => {
+      scrollToCostPerResult();
+      if (lightboxClose) lightboxClose.focus();
+    });
+    return;
+  }
+
   if (lightboxCaption) lightboxCaption.style.display = "block";
 
   const isVideo = item.type === "video" || (item.media && item.media.endsWith(".mp4"));
@@ -755,7 +798,9 @@ function openLightbox(item) {
     lightboxCaption.innerHTML = `<strong>${item.tag || ''}</strong>: ${item.desc || ''} &nbsp;·&nbsp; <span class="lightbox-res">${item.result || ''}</span>`;
   }
   lightbox.hidden = false;
+  document.documentElement.style.overflow = "hidden";
   document.body.style.overflow = "hidden";
+  if (lightboxClose) lightboxClose.focus();
 }
 
 function closeLightbox() {
@@ -767,11 +812,21 @@ function closeLightbox() {
     activeVid.src = "";
   }
   lightbox.hidden = true;
-  if (lightboxBody) lightboxBody.innerHTML = "";
+  if (lightboxBody) {
+    lightboxBody.scrollLeft = 0;
+    lightboxBody.scrollTop = 0;
+    lightboxBody.innerHTML = "";
+  }
   const dialog = lightbox.querySelector(".lightbox-dialog");
-  if (dialog) dialog.classList.remove("reel-dialog");
+  if (dialog) dialog.classList.remove("reel-dialog", "proof-dialog");
   if (lightboxCaption) lightboxCaption.style.display = "block";
+  document.documentElement.style.overflow = "";
   document.body.style.overflow = "";
+
+  if (lastLightboxTrigger && typeof lastLightboxTrigger.focus === "function") {
+    lastLightboxTrigger.focus();
+  }
+  lastLightboxTrigger = null;
 
   const reelsPanel = $("panel-hl-reels");
   if (reelsPanel && !reelsPanel.hidden && typeof checkVisibleReelPreviews === "function") {
@@ -966,6 +1021,19 @@ if (lightboxBackdrop) lightboxBackdrop.onclick = closeLightbox;
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && lightbox && !lightbox.hidden) closeLightbox();
 });
+
+const clientProofTrigger = $("client-proof-trigger");
+if (clientProofTrigger) {
+  clientProofTrigger.addEventListener("click", () => {
+    if (!window.matchMedia("(max-width: 767px)").matches) return;
+    openLightbox({
+      type: "proof",
+      media: "assets/client-results.webp",
+      alt: "Meta Ads Manager screenshot showing 52 campaigns, ₹5.73 lakh total spent and cost per lead from ₹59",
+      trigger: clientProofTrigger
+    });
+  });
+}
 
 // 7. STICKY MOBILE BOTTOM BAR (below 1024px; hidden until hero ends and while #form is on screen)
 (function initStickyBar() {
@@ -1272,7 +1340,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initClientSocials();
   initSocialHighlights();
 
-  [$("header-cta-btn"), $("sticky-audit-btn")].forEach((ctaBtn) => {
+  document.querySelectorAll('a[href="#form-top"]').forEach((ctaBtn) => {
     if (!ctaBtn) return;
     ctaBtn.addEventListener("click", (e) => {
       const formTop = $("form-top");
