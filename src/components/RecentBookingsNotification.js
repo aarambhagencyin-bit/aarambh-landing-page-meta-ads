@@ -34,7 +34,8 @@
       .map(function (row) {
         return {
           name: String((row && (row.Name || row.name)) || "").trim(),
-          city: String((row && (row.City || row.city)) || "").trim()
+          city: String((row && (row.City || row.city)) || "").trim(),
+          timeAgo: String((row && (row.Time_Ago || row.time_ago)) || "").trim()
         };
       })
       .filter(function (row) {
@@ -61,9 +62,13 @@
     var cityEl = document.createElement("span");
     cityEl.className = "rbn-highlight";
 
+    var timeEl = document.createElement("span");
+    timeEl.className = "rbn-time";
+
     text.appendChild(nameEl);
     text.appendChild(midEl);
     text.appendChild(cityEl);
+    text.appendChild(timeEl);
 
     banner.appendChild(text);
     document.body.appendChild(banner);
@@ -71,7 +76,8 @@
     return {
       banner: banner,
       nameEl: nameEl,
-      cityEl: cityEl
+      cityEl: cityEl,
+      timeEl: timeEl
     };
   }
 
@@ -174,6 +180,7 @@
       var item = nextItem();
       ui.nameEl.textContent = item.name;
       ui.cityEl.textContent = item.city;
+      ui.timeEl.textContent = item.timeAgo ? " \u00B7 " + item.timeAgo : "";
 
       ui.banner.classList.add("rbn-no-transition");
       ui.banner.classList.remove("rbn-exiting", "rbn-visible");
@@ -279,4 +286,3 @@
     autoStart();
   }
 })(window);
-
