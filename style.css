@@ -3597,6 +3597,10 @@ body.ty-page {
   background-color: var(--light);
 }
 
+#sound-familiar {
+  display: none;
+}
+
 .editorial-inner {
   max-width: 960px;
   margin: 0 auto;
