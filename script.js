@@ -1272,9 +1272,9 @@ document.addEventListener("DOMContentLoaded", () => {
   initClientSocials();
   initSocialHighlights();
 
-  const headerCtaBtn = $("header-cta-btn");
-  if (headerCtaBtn) {
-    headerCtaBtn.addEventListener("click", (e) => {
+  [$("header-cta-btn"), $("sticky-audit-btn")].forEach((ctaBtn) => {
+    if (!ctaBtn) return;
+    ctaBtn.addEventListener("click", (e) => {
       const formTop = $("form-top");
       if (!formTop) return;
       e.preventDefault();
@@ -1302,7 +1302,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
     });
-  }
+  });
   if ($("hero-trust")) $("hero-trust").textContent = TRUST_LINE_TEXT;
   if ($("hero-trust-strip") && !TRUST_LINE_TEXT) {
     $("hero-trust-strip").style.display = "none";
