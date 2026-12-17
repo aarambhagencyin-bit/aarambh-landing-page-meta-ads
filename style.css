@@ -244,7 +244,7 @@ h3, h4, h5 {
   text-align: center;
   min-height: 48px;
   padding: 13px 26px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   cursor: pointer;
   border: 1px solid transparent;
   box-shadow: var(--btn-shadow);
@@ -499,7 +499,7 @@ h3, h4, h5 {
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   box-shadow: 0 2px 8px rgba(11, 31, 58, 0.2);
 }
 
@@ -616,7 +616,7 @@ h3, h4, h5 {
   padding: 5px 14px;
   background-color: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   margin-bottom: 14px;
 }
 
@@ -629,6 +629,14 @@ h3, h4, h5 {
   letter-spacing: -0.02em;
   margin-bottom: 14px;
   max-width: 620px;
+}
+
+.hero-accent-spam {
+  color: #FF8A5B;
+}
+
+.hero-accent-ready {
+  color: #8EC5FF;
 }
 
 @media (max-width: 359px) {
@@ -2994,7 +3002,7 @@ body.sticky-on {
   padding: 6px 14px;
   background-color: #FEF3C7;
   border: 1.5px solid #D97706;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   box-shadow: 0 2px 8px rgba(217, 119, 6, 0.16);
   font-family: var(--font-heading);
   font-size: 14px;
@@ -3034,7 +3042,7 @@ body.sticky-on {
   padding: 3px 10px;
   background-color: var(--navy);
   color: var(--white);
-  border-radius: var(--radius-full);
+  border-radius: 6px;
   font-size: 13.5px;
   font-weight: 800;
   letter-spacing: 0.03em;
@@ -3394,7 +3402,7 @@ body.ty-page {
   gap: 10px;
   min-height: 54px;
   padding: 12px 28px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   background-color: var(--wa);
   color: var(--text);
   font-family: var(--font-heading);
@@ -3575,4 +3583,342 @@ body.ty-page {
     padding: 24px 20px;
     border-radius: 16px;
   }
+}
+
+/* --------------------------------------------------------------------------
+   20. EDITORIAL / CONVERSION SECTIONS (Sound Familiar, Serious Buyer System,
+       Your Free Call, Is This For You, No Risk)
+   -------------------------------------------------------------------------- */
+.editorial-section--white {
+  background-color: var(--white);
+}
+
+.editorial-section--light {
+  background-color: var(--light);
+}
+
+.editorial-inner {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.editorial-inner--narrow {
+  max-width: 760px;
+}
+
+.editorial-kicker {
+  font-family: var(--font-heading);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #475569;
+  margin-bottom: 10px;
+  text-align: center;
+}
+
+.editorial-title {
+  font-family: var(--font-heading);
+  font-size: clamp(26px, 4vw, 38px);
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--navy);
+  margin-bottom: 18px;
+  text-align: center;
+}
+
+.editorial-lead {
+  font-size: 16px;
+  line-height: 1.65;
+  color: #334155;
+  max-width: 760px;
+  margin: 0 auto 28px auto;
+  text-align: center;
+}
+
+.hl-coral {
+  background: linear-gradient(to top, rgba(255, 138, 91, 0.34) 44%, transparent 44%);
+  color: inherit;
+  padding: 0 2px;
+}
+
+.hl-blue {
+  background: linear-gradient(to top, rgba(142, 197, 255, 0.48) 44%, transparent 44%);
+  color: inherit;
+  padding: 0 2px;
+}
+
+.story-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-size: 16px;
+  line-height: 1.68;
+  color: var(--text);
+  text-align: center;
+}
+
+.editorial-cta-wrap {
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.editorial-btn {
+  width: 100%;
+  max-width: 380px;
+  border-radius: var(--radius-md);
+}
+
+@media (min-width: 560px) {
+  .editorial-btn {
+    width: auto;
+    min-width: 300px;
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+}
+
+.editorial-note {
+  font-size: 14px;
+  color: #64748B;
+  line-height: 1.45;
+}
+
+/* Serious Buyer System Panel */
+.system-panel {
+  background-color: var(--navy);
+  color: var(--white);
+  border-radius: 20px;
+  padding: clamp(22px, 4vw, 38px);
+  box-shadow: 0 18px 42px rgba(11, 31, 58, 0.16);
+}
+
+.system-kicker {
+  font-family: var(--font-heading);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #93C5FD;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.system-title {
+  font-family: var(--font-heading);
+  font-size: clamp(24px, 3.2vw, 32px);
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--white);
+  margin-bottom: 24px;
+  text-align: center;
+}
+
+.system-accent {
+  color: #8EC5FF;
+}
+
+.system-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 768px) {
+  .system-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+.system-card {
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  padding: 20px;
+}
+
+.system-card-title {
+  font-family: var(--font-heading);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--white);
+  margin-bottom: 8px;
+}
+
+.system-card-desc {
+  font-size: 15px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.system-cta-wrap {
+  margin-top: 24px;
+  display: flex;
+  justify-content: center;
+}
+
+.btn-panel-cta {
+  background-color: #FFFFFF;
+  color: #0B1F3A;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+
+.btn-panel-cta:hover {
+  background-color: #F1F5F9;
+  transform: translateY(-1px);
+}
+
+.btn-panel-cta:active {
+  transform: scale(0.98);
+}
+
+.system-panel .btn-panel-cta:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 3px;
+}
+
+/* Your Free Call Checklist */
+.call-checklist {
+  list-style: none;
+  margin: 0 0 24px 0;
+  padding: 0;
+}
+
+.call-checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.call-check-icon {
+  color: #2563EB;
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.6;
+  flex-shrink: 0;
+}
+
+.call-cost {
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--navy);
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.call-subnote {
+  font-size: 15px;
+  line-height: 1.6;
+  color: #475569;
+  max-width: 640px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+/* Is This For You Grid */
+.fit-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 720px) {
+  .fit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+.fit-card {
+  background-color: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: clamp(20px, 3.5vw, 28px);
+}
+
+.fit-card-title {
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--navy);
+  margin-bottom: 14px;
+}
+
+.fit-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fit-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.fit-icon {
+  font-weight: 800;
+  font-size: 14px;
+  line-height: 1.6;
+  flex-shrink: 0;
+}
+
+.fit-icon--yes {
+  color: #16A34A;
+}
+
+.fit-icon--no {
+  color: #64748B;
+}
+
+/* No Risk Grid */
+.risk-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 680px) {
+  .risk-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+
+.risk-card {
+  background-color: var(--light);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: clamp(20px, 3.5vw, 26px);
+}
+
+.risk-card-title {
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--navy);
+  margin-bottom: 6px;
+}
+
+.risk-card-desc {
+  font-size: 15px;
+  line-height: 1.6;
+  color: #475569;
 }
