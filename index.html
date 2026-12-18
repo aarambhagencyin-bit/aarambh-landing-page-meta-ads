@@ -27,6 +27,29 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 
+  <!-- Keep landing at the hero: stop browser scroll restoration and any early auto-scroll until the visitor scrolls themselves -->
+  <script>
+  (function () {
+    try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
+    var userInteracted = false;
+    var startedAt = Date.now();
+    var GUARD_MS = 3000;
+    function toTop() {
+      if (window.scrollY > 0 || document.documentElement.scrollTop > 0) {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      }
+    }
+    function guardActive() { return !userInteracted && (Date.now() - startedAt) < GUARD_MS; }
+    ['wheel', 'touchstart', 'mousedown', 'keydown'].forEach(function (evt) {
+      window.addEventListener(evt, function () { userInteracted = true; }, { passive: true, once: true });
+    });
+    window.addEventListener('scroll', function () { if (guardActive()) toTop(); }, { passive: true });
+    window.addEventListener('DOMContentLoaded', toTop);
+    window.addEventListener('load', function () { toTop(); setTimeout(toTop, 150); setTimeout(toTop, 600); });
+    window.addEventListener('pageshow', function (e) { startedAt = Date.now(); if (e.persisted || guardActive()) toTop(); });
+  })();
+  </script>
+
   <!-- Single Consolidated Stylesheet -->
   <link rel="stylesheet" href="style.css?v=15">
   <link rel="stylesheet" href="src/styles/recent-bookings.css?v=3">
