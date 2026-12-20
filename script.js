@@ -647,11 +647,8 @@ const lightboxClose = $("lightbox-close");
 const lightboxBackdrop = $("lightbox-backdrop");
 let lastLightboxTrigger = null;
 
-// REELS COLLECTION (Our Highlights: 10 fixed 9:16 reels)
+// REELS COLLECTION (Our Highlights: 9:16 reels)
 const REELS = [
-  { n: "01", title: "", niche: "" },
-  { n: "02", title: "", niche: "" },
-  { n: "03", title: "", niche: "" },
   { n: "04", title: "", niche: "" },
   { n: "05", title: "", niche: "" },
   { n: "06", title: "", niche: "" },
