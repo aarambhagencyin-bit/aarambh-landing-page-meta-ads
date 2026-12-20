@@ -2579,6 +2579,39 @@ h3, h4, h5 {
   margin-bottom: 16px;
 }
 
+.form-trust-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--light);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.form-trust-badge-icon {
+  display: inline-flex;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--navy);
+  color: var(--white);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.form-trust-badge strong {
+  color: var(--navy);
+  font-weight: 700;
+}
+
 .step-question + .options-grid,
 .step-question + .input-group {
   margin-top: 10px;
