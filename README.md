@@ -1,5 +1,14 @@
 # Aarambh Agency — High-Conversion Landing Page
 
+## CRM forwarding from the Vercel form endpoint
+
+The browser posts partial and completed form data to `/api/lead`. The serverless handler still sends both stages to the existing Apps Script when `APPS_SCRIPT_URL` is set. To also send them to Northstar CRM, configure these **server-side Vercel environment variables** for the project hosting `go.aarambhagency.in`:
+
+- `CRM_WEBHOOK_URL`: the complete, source-specific URL copied from the CRM's **Lead sources** page.
+- `CRM_WEBHOOK_TOKEN`: that source's bearer token, shown when the source is created or rotated.
+
+Keep the token out of `script.js` and the browser. The handler uses the landing page `lead_id` as one CRM session, sends contact details on step 1, and adds all later answers on step 2. If the early partial request did not arrive, completion creates the contact before adding answers. CRM responses must succeed for the completed browser submission to be reported as successful. Run `node --test tests/*.test.js` to check the server-side forwarding logic. The CRM source must support the step 1/step 2 webhook contract; the current live Cloudflare worker does, while an older local CRM checkout may not.
+
 A fast, mobile-first, conversion-focused landing page for **Aarambh Agency**, a digital marketing agency in Ahmedabad, India. Built specifically as the destination for Meta (Facebook & Instagram) ads to generate high-intent business inquiries via a **step-by-step audit form** or **direct WhatsApp chat**.
 
 Built with **plain HTML5, CSS3, and vanilla JavaScript** (Zero frameworks, zero dependencies, strictly under 15KB JS, sub-second 4G load time).
