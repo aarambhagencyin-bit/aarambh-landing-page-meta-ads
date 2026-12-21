@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 
-function appsScript() {
-  const rows = [], cache = new Map(), events = [], emails = [];
+function appsScript(shared) {
+  const rows = shared?.rows || [], cache = new Map(), events = shared?.events || [], emails = shared?.emails || [];
   function range(r, c, height = 1, width = 1) {
     const result = {
       getValues: () => Array.from({ length: height }, (_, i) => Array.from({ length: width }, (_, j) => rows[r + i - 1]?.[c + j - 1] ?? '')),
@@ -26,22 +26,23 @@ function appsScript() {
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     CacheService: { getScriptCache: () => ({ get: (key) => cache.get(key), put: (key, value) => cache.set(key, value) }) },
     ContentService: { createTextOutput: (value) => ({ value, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
-    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => sheet, insertSheet: () => sheet }) },
+    SpreadsheetApp: { flush() {}, getActiveSpreadsheet: () => ({ getSheetByName: () => sheet, insertSheet: () => sheet }) },
     MailApp: { sendEmail: (...args) => emails.push(args) },
     Utilities: { formatDate: () => '2026-12-21 12:00:00', DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (_, value) => Array.from(createHash('sha256').update(value).digest()) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (key) => ({ CAPI_TOKEN: 'test-only', PIXEL_ID: 'test-pixel', CAPI_TEST_CODE: 'test-code' }[key]) }) },
-    UrlFetchApp: { fetch: (_, options) => { events.push(JSON.parse(options.payload).data[0]); return { getResponseCode: () => 200, getContentText: () => '{}' }; } }
+    UrlFetchApp: { fetch: (_, options) => { events.push(JSON.parse(options.payload).data[0]); return { getResponseCode: () => 200, getContentText: () => '{"events_received":1}' }; } }
   });
   vm.runInContext(fs.readFileSync('integrations/google-apps-script/Code.gs', 'utf8'), context);
   const submit = (lead) => context.doPost({ postData: { contents: JSON.stringify(lead) } }).value;
   const columns = () => Object.fromEntries(rows[0].map((name, i) => [name, i + 1]));
-  function qualify() {
-    const col = rows[0].length + 1;
-    range(1, col).setValue('lead'); range(2, col).setValue('QualifiedLead_MetaAds');
-    context.processQualifiedRow_(sheet, 2, columns(), col);
+  function qualify(row = 2) {
+    const col = rows[0].indexOf('lead') + 1 || rows[0].length + 1;
+    range(1, col).setValue('lead'); range(row, col).setValue('QualifiedLead_MetaAds');
+    context.processQualifiedRow_(sheet, row, columns(), col);
   }
-  return { context, rows, events, emails, submit, qualify, columns };
+  return { context, rows, events, emails, submit, qualify, columns, clearCache: () => cache.clear(),
+    setCell: (row, key, value) => range(row, columns()[key]).setValue(value) };
 }
 
 const contact = { lead_id: 'lead-1', event_id: 'event-1', full_name: 'Example Enquiry',
@@ -84,4 +85,92 @@ test('Apps Script explicit opt-out blocks conversion requests and direct retries
   assert.equal(app.rows.length, 2);
   assert.equal(app.emails.length, 1);
   assert.equal(app.events.length, 0);
+});
+
+const paidContact = { ...contact, utm_source: 'MetaAds', utm_medium: 'MetaAds',
+  page_url: 'https://go.aarambhagency.in/?utm_source=MetaAds&utm_medium=MetaAds' };
+
+test('repeated partial and complete posts remain one row and one Lead after cache expiry and a fresh execution', () => {
+  let app = appsScript();
+  for (let i = 0; i < 3; i++) assert.equal(app.submit({ ...paidContact, lead_stage: 'partial' }), 'ok');
+  app.clearCache();
+  app = appsScript(app); // same Sheet, fresh script execution/cache
+  for (let i = 0; i < 3; i++) assert.equal(app.submit({ ...paidContact, lead_stage: 'complete' }), 'ok');
+  assert.equal(app.submit({ ...paidContact, lead_stage: 'complete', website_or_instagram: 'https://new-details.example/' }), 'ok');
+  assert.equal(app.rows.length, 2);
+  assert.equal(app.events.length, 1);
+  assert.equal(app.emails.length, 2); // one partial alert and one completion update
+  assert.equal(app.rows[1][app.columns().website_or_instagram - 1], 'https://new-details.example/');
+  assert.equal(app.rows[1][app.columns().meta_lead_event_id - 1], 'event-1');
+});
+
+test('completion arriving before a partial cannot create another lead or downgrade the saved answers', () => {
+  const app = appsScript();
+  assert.equal(app.submit({ ...paidContact, lead_stage: 'complete', business_type: 'Healthcare' }), 'ok');
+  assert.equal(app.submit({ ...paidContact, lead_stage: 'partial' }), 'ok');
+  assert.equal(app.rows.length, 2);
+  assert.equal(app.events.length, 1);
+  assert.equal(app.emails.length, 1);
+  assert.equal(app.rows[1][app.columns().lead_stage - 1], 'Complete');
+  assert.equal(app.rows[1][app.columns().business_type - 1], 'Healthcare');
+});
+
+test('uncertain Meta delivery retries reuse the persisted browser event ID and timestamp', () => {
+  const app = appsScript(), attempts = [];
+  app.context.UrlFetchApp.fetch = (_, options) => {
+    attempts.push(JSON.parse(options.payload).data[0]);
+    if (attempts.length === 1) throw new Error('response lost after sending');
+    return { getResponseCode: () => 200, getContentText: () => '{"events_received":1}' };
+  };
+  assert.equal(app.submit({ ...paidContact, lead_stage: 'partial' }), 'ok');
+  assert.equal(app.submit({ ...paidContact, lead_stage: 'complete', event_id: 'different-on-retry' }), 'ok');
+  assert.equal(app.submit({ ...paidContact, lead_stage: 'complete' }), 'ok');
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[0].event_id, 'event-1');
+  assert.equal(attempts[1].event_id, attempts[0].event_id);
+  assert.equal(attempts[1].event_time, attempts[0].event_time);
+  assert.ok(app.rows[1][app.columns().meta_lead_sent_at - 1]);
+});
+
+test('missing legacy IDs use a stable fallback and direct leads still save without Meta events', () => {
+  const app = appsScript();
+  const direct = { ...contact, lead_id: '', event_id: '', utm_source: 'direct', utm_medium: 'none' };
+  for (const stage of ['partial', 'complete', 'complete']) assert.equal(app.submit({ ...direct, lead_stage: stage }), 'ok');
+  assert.equal(app.rows.length, 2);
+  assert.equal(app.events.length, 0);
+  assert.equal(app.emails.length, 2);
+});
+
+test('new enquiries from the same phone remain separate while each qualifies only once', () => {
+  const app = appsScript();
+  app.submit({ ...paidContact, lead_stage: 'complete' });
+  app.submit({ ...paidContact, lead_id: 'new-enquiry', event_id: 'new-event', lead_stage: 'complete' });
+  app.qualify(2); app.qualify(2); app.qualify(3); app.qualify(3);
+  assert.equal(app.rows.length, 3);
+  const leads = app.events.filter((event) => event.event_name === 'Lead');
+  const qualified = app.events.filter((event) => event.event_name === 'QualifiedLead_MetaAds');
+  assert.equal(leads.length, 2);
+  assert.equal(qualified.length, 2);
+  assert.notEqual(qualified[0].event_id, qualified[1].event_id);
+});
+
+test('completion emails and owner alerts are not repeated on successful retries', () => {
+  const app = appsScript();
+  for (let i = 0; i < 3; i++) app.submit({ ...paidContact, lead_stage: 'complete', email: 'example@example.test' });
+  assert.equal(app.emails.length, 2); // one owner alert, one confirmation to the lead
+});
+
+test('unconfirmed Meta attempts cannot be resent outside the safe deduplication window', () => {
+  const app = appsScript(), attempts = [];
+  app.context.UrlFetchApp.fetch = (_, options) => {
+    attempts.push(JSON.parse(options.payload).data[0]);
+    throw new Error('uncertain delivery');
+  };
+  app.submit({ ...paidContact, lead_stage: 'partial' });
+  const originalTime = Number(app.rows[1][app.columns().meta_lead_event_time - 1]);
+  app.context.Date = class extends Date { static now() { return (originalTime + 49 * 3600) * 1000; } };
+  app.submit({ ...paidContact, lead_stage: 'complete' });
+  assert.equal(attempts.length, 1);
+  assert.equal(app.rows.length, 2);
+  assert.equal(app.rows[1][app.columns().lead_stage - 1], 'Complete');
 });

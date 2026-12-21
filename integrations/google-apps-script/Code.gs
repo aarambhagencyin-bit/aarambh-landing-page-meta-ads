@@ -15,12 +15,17 @@ const SEND_CONFIRMATION_EMAIL = true;
 const RESPONSE_TIME_TEXT = 'within 1 working day';
 const WHATSAPP_LINK = 'https://wa.me/917016160667';
 const AUTO_SEND_QUALIFIED_EVENT = false;
+// Meta deduplicates browser/server events within 48 hours. Stop uncertain retries
+// before that window expires instead of creating a fresh event ID later.
+const META_RETRY_WINDOW_SECONDS = 47 * 60 * 60;
 const HEADERS = [
   'timestamp','full_name','whatsapp_number','business_type','ad_budget',
   'lead_priority','form_location','utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbclid',
   'page_url','submitted_at','email','business_name_city','ads_situation','main_goal','start_timing',
   'decision_maker','website_or_instagram','auto_score','lead_id','lead_stage','fbp','fbc','external_id',
-  'user_agent','qualified_sent_at','meta_lead_sent_at'
+  'user_agent','qualified_sent_at','meta_lead_sent_at',
+  'meta_lead_event_id','meta_lead_event_time','qualified_event_id','qualified_event_time',
+  'owner_partial_notified_at','owner_complete_notified_at','confirmation_sent_at'
 ];
 
 function doPost(e) {
@@ -30,15 +35,12 @@ function doPost(e) {
     const data = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (data.company_fax_hp || data.hp_check) return out_('ignored');
     const isPartial = String(data.lead_stage || '').toLowerCase() === 'partial';
-    const leadId = str_(data.lead_id, 60);
-    const cache = CacheService.getScriptCache();
-    // Organic submissions have no Meta event ID; lead_id still deduplicates retries.
-    const dedupeIdentity = data.event_id || leadId;
-    const dedupeKey = (!isPartial && dedupeIdentity) ? 'lead_' + String(dedupeIdentity).slice(0, 80) : '';
-    if (dedupeKey && cache.get(dedupeKey)) return out_('ok');
     const name = str_(data.full_name, 80);
     const phone = str_(data.whatsapp_number, 20);
     if (name.length < 2 || !/^\+91[6-9]\d{9}$/.test(phone)) return out_('invalid');
+    // The website reuses one lead_id from partial through completion and retries.
+    // Old clients without an ID get a deterministic fallback rather than duplicate rows.
+    const leadId = str_(data.lead_id || data.lead_session_id || data.event_id || ('phone_' + phone.replace(/\D/g, '')), 100);
     const budget = str_(data.ad_budget, 40);
     const email = cleanEmail_(data.email);
     const priority = isPartial ? '' : priority_(budget);
@@ -62,6 +64,7 @@ function doPost(e) {
     const cols = ensureHeaders_(sheet);
     let rowNumber = findRowByLeadId_(sheet, cols, leadId);
     const isNewRow = !rowNumber;
+    const wasComplete = rowNumber && stored_(sheet, cols, rowNumber, 'lead_stage') === 'Complete';
     if (rowNumber) updateRow_(sheet, cols, rowNumber, row, isPartial);
     else {
       const values = new Array(sheet.getLastColumn()).fill('');
@@ -71,42 +74,38 @@ function doPost(e) {
       range.setValues([values]);
       rowNumber = range.getRow();
     }
-    if (dedupeKey) cache.put(dedupeKey, '1', 21600);
-    const metaCol = cols['meta_lead_sent_at'];
-    const stamp = () => Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss');
-    const alreadyCounted = !!(metaCol && String(sheet.getRange(rowNumber, metaCol).getValue()).trim());
-    const markCounted = () => { if (metaCol) sheet.getRange(rowNumber, metaCol).setNumberFormat('@').setValue(stamp()); };
+    // Persist the row before optional Meta/email work. No expiring cache controls identity.
+    SpreadsheetApp.flush();
+    const alreadyCounted = !!stored_(sheet, cols, rowNumber, 'meta_lead_sent_at');
+    const eventData = { ...data, ...readStoredRow_(sheet, cols, rowNumber) };
+    eventData.send_meta_events = data.send_meta_events;
+    eventData.is_meta_ad_lead = data.is_meta_ad_lead;
+    if (!alreadyCounted && (!isPartial || SEND_LEAD_ON_PARTIAL) && isMetaAdLead_(eventData)) {
+      const identity = prepareMetaEvent_(sheet, cols, rowNumber, 'meta_lead', data.event_id || ('lead_' + leadId));
+      if (canRetryMeta_(identity.event_time)) {
+        try {
+          if (sendCapi_({ ...eventData, ...identity }, eventData.lead_priority, eventData.auto_score, eventData.lead_stage)) {
+            stampStored_(sheet, cols, rowNumber, 'meta_lead_sent_at');
+          }
+        } catch (err) { console.error('CAPI error: ' + err); }
+      } else console.error('Meta Lead retry window expired; kept the lead in Sheets without sending a new event.');
+    }
     if (isPartial) {
-      if (SEND_LEAD_ON_PARTIAL && !alreadyCounted && data.event_id) {
-        try { if (sendCapi_(data, '', '', 'Partial')) markCounted(); } catch (err) { console.error('CAPI error (partial): ' + err); }
-      }
-      if (NOTIFY_ON_PARTIAL && isNewRow) {
+      if (NOTIFY_ON_PARTIAL && !wasComplete && !stored_(sheet, cols, rowNumber, 'owner_partial_notified_at')) {
         try {
           notifyOwners_('[Meta Ads] New partial lead: ' + name + ' (form not finished)',
             name + '\n' + phone + '\n\nThey have entered name + WhatsApp number but have not finished the form yet.' +
             '\nIf they finish it, the same sheet row is completed and you get a second email.' +
             '\n\nSource: ' + (row.utm_source || '-') + ' / ' + (row.utm_campaign || '-') + '\nPage: ' + (row.page_url || '-'));
+          stampStored_(sheet, cols, rowNumber, 'owner_partial_notified_at');
         } catch (err) { console.error('Email error (partial): ' + err); }
       }
       return out_('ok');
     }
-    if (alreadyCounted) console.log('Lead already counted in Meta when the number was saved, so no second Lead event is sent.');
-    else {
-      try { if (sendCapi_(data, priority, score, 'Complete')) markCounted(); } catch (err) { console.error('CAPI error: ' + err); }
+    if (AUTO_SEND_QUALIFIED_EVENT && eventData.auto_score === 'Hot') {
+      try { sendQualifiedRow_(sheet, rowNumber, cols); } catch (err) { console.error('Auto qualified error: ' + err); }
     }
-    if (AUTO_SEND_QUALIFIED_EVENT && score === 'Hot') {
-      try {
-        const ok = sendQualifiedCapi_({
-          full_name: name, whatsapp_number: phone, email: email,
-          fbp: row.fbp, fbc: row.fbc, external_id: row.external_id, user_agent: row.user_agent,
-          page_url: row.page_url, business_type: row.business_type, lead_priority: priority, auto_score: score,
-          utm_source: row.utm_source, utm_medium: row.utm_medium, send_meta_events: isMetaAdLead_(data)
-        });
-        const qCol = cols['qualified_sent_at'];
-        if (ok && qCol) sheet.getRange(rowNumber, qCol).setNumberFormat('@').setValue(stamp());
-      } catch (err) { console.error('Auto qualified error: ' + err); }
-    }
-    if (NOTIFY_EMAILS.length) {
+    if (NOTIFY_EMAILS.length && !stored_(sheet, cols, rowNumber, 'owner_complete_notified_at')) {
       try {
         notifyOwners_('[Meta Ads] ' + (score === 'Hot' ? '🔥 ' : '') + (isNewRow ? 'New lead: ' : 'Form completed: ') + name,
           name + '  (' + score + ')\n' + phone + (email ? '\n' + email : '') +
@@ -114,14 +113,15 @@ function doPost(e) {
           '\nMeta ads now: ' + row.ads_situation + '\nGoal: ' + row.main_goal +
           '\nAd budget: ' + budget + ' (' + priority + ')' + '\nStart: ' + row.start_timing +
           '\nDecides: ' + row.decision_maker + (row.website_or_instagram ? '\nWebsite / Instagram: ' + row.website_or_instagram : ''));
+        stampStored_(sheet, cols, rowNumber, 'owner_complete_notified_at');
       } catch (err) { console.error('Email error: ' + err); }
     }
-    if (SEND_CONFIRMATION_EMAIL && email) {
-      try { sendConfirmationEmail_(email, name); } catch (err) { console.error('Confirmation email error: ' + err); }
+    if (SEND_CONFIRMATION_EMAIL && email && !stored_(sheet, cols, rowNumber, 'confirmation_sent_at')) {
+      try { sendConfirmationEmail_(email, name); stampStored_(sheet, cols, rowNumber, 'confirmation_sent_at'); } catch (err) { console.error('Confirmation email error: ' + err); }
     }
     return out_('ok');
   } catch (err) { return out_('error: ' + err); }
-  finally { try { lock.releaseLock(); } catch (_) {} }
+  finally { try { SpreadsheetApp.flush(); } catch (_) {} try { lock.releaseLock(); } catch (_) {} }
 }
 
 function doGet(e) {
@@ -213,7 +213,9 @@ function findRowByLeadId_(sh, cols, leadId) {
 function updateRow_(sh, cols, rowNum, row, isPartial) {
   const range = sh.getRange(rowNum, 1, 1, sh.getLastColumn()), cur = range.getValues()[0];
   if (isPartial && cols['lead_stage'] && String(cur[cols['lead_stage'] - 1]).trim() === 'Complete') return;
-  const keep = { timestamp: 1, lead_id: 1, qualified_sent_at: 1, meta_lead_sent_at: 1 };
+  const keep = { timestamp: 1, lead_id: 1, qualified_sent_at: 1, meta_lead_sent_at: 1,
+    meta_lead_event_id: 1, meta_lead_event_time: 1, qualified_event_id: 1, qualified_event_time: 1,
+    owner_partial_notified_at: 1, owner_complete_notified_at: 1, confirmation_sent_at: 1 };
   HEADERS.forEach(h => { if (!keep[h] && cols[h] && row[h] !== '' && row[h] != null) cur[cols[h] - 1] = row[h]; });
   range.setNumberFormat('@'); range.setValues([cur]);
 }
@@ -261,18 +263,20 @@ function sendCapi_(d, priority, score, stage) {
   if (d.user_agent) user.client_user_agent = String(d.user_agent);
   if (d.client_ip) user.client_ip_address = String(d.client_ip);
   if (d.external_id) user.external_id = [sha256_(String(d.external_id))];
-  const body = { data: [{ event_name: 'Lead', event_time: Math.floor(Date.now() / 1000), event_id: String(d.event_id),
+  const body = { data: [{ event_name: 'Lead', event_time: Number(d.event_time) || Math.floor(Date.now() / 1000), event_id: String(d.event_id),
     event_source_url: String(d.page_url || ''), action_source: 'website', user_data: user,
     custom_data: { service: SERVICE_NAME, business_type: d.business_type || '', lead_priority: priority || '', lead_score: score || '', lead_stage: stage || '' } }] };
   const testCode = props.getProperty('CAPI_TEST_CODE'); if (testCode) body.test_event_code = testCode;
   const res = UrlFetchApp.fetch('https://graph.facebook.com/' + CAPI_VERSION + '/' + pixelId + '/events?access_token=' + encodeURIComponent(token),
     { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
   console.log('CAPI response: ' + res.getResponseCode() + ' ' + res.getContentText());
-  return res.getResponseCode() === 200;
+  return metaAccepted_(res);
 }
 function isQualified_(status) { return String(status || '').trim().toLowerCase() === QUALIFIED_EVENT_NAME.toLowerCase(); }
 function onSheetEdit(e) {
+  const lock = LockService.getScriptLock();
   try {
+    lock.waitLock(10000);
     if (!e || !e.range) return;
     const sh = e.range.getSheet(); if (sh.getName() !== SHEET_NAME) return;
     const leadCol = findLeadCol_(sh); if (!leadCol) return;
@@ -283,17 +287,27 @@ function onSheetEdit(e) {
       try { processQualifiedRow_(sh, row, cols, leadCol); } catch (err) { console.error('Qualified row ' + row + ': ' + err); }
     }
   } catch (err) { console.error('onSheetEdit error: ' + err); }
+  finally { try { SpreadsheetApp.flush(); } catch (_) {} try { lock.releaseLock(); } catch (_) {} }
 }
 function processQualifiedRow_(sh, row, cols, leadCol) {
   const vals = sh.getRange(row, 1, 1, sh.getLastColumn()).getValues()[0];
   const get = h => cols[h] ? String(vals[cols[h] - 1] == null ? '' : vals[cols[h] - 1]).trim() : '';
   if (!isQualified_(vals[leadCol - 1]) || get('qualified_sent_at') || !get('whatsapp_number')) return;
-  const ok = sendQualifiedCapi_({ full_name: get('full_name'), whatsapp_number: get('whatsapp_number'), email: get('email'),
-    fbp: get('fbp'), fbc: get('fbc'), external_id: get('external_id'), user_agent: get('user_agent'),
-    page_url: get('page_url'), business_type: get('business_type'), lead_priority: get('lead_priority'), auto_score: get('auto_score'),
-    utm_source: get('utm_source'), utm_medium: get('utm_medium') });
-  if (ok) sh.getRange(row, cols['qualified_sent_at']).setNumberFormat('@').setValue(Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss'));
+  sendQualifiedRow_(sh, row, cols);
 }
+function sendQualifiedRow_(sh, row, cols) {
+  if (stored_(sh, cols, row, 'qualified_sent_at')) return;
+  const data = readStoredRow_(sh, cols, row);
+  if (!data.whatsapp_number || !isMetaAdLead_(data)) return;
+  const identity = prepareMetaEvent_(sh, cols, row, 'qualified',
+    'qualified_' + sha256_(data.lead_id || data.whatsapp_number).slice(0, 24));
+  if (!canRetryMeta_(identity.event_time)) {
+    console.error('Qualified Lead retry window expired; no new event sent.');
+    return;
+  }
+  if (sendQualifiedCapi_({ ...data, ...identity })) stampStored_(sh, cols, row, 'qualified_sent_at');
+}
+
 function sendQualifiedCapi_(d) {
   if (!isMetaAdLead_(d)) return false;
   const props = PropertiesService.getScriptProperties(), token = props.getProperty('CAPI_TOKEN'), pixelId = props.getProperty('PIXEL_ID');
@@ -309,8 +323,8 @@ function sendQualifiedCapi_(d) {
   if (d.external_id) user.external_id = [sha256_(String(d.external_id))];
   if (d.user_agent) user.client_user_agent = String(d.user_agent);
   const hasUa = !!d.user_agent;
-  const event = { event_name: QUALIFIED_EVENT_NAME, event_time: Math.floor(Date.now() / 1000),
-    event_id: 'qualified_' + sha256_(phone).slice(0, 24), action_source: hasUa ? 'website' : 'other', user_data: user,
+  const event = { event_name: QUALIFIED_EVENT_NAME, event_time: Number(d.event_time) || Math.floor(Date.now() / 1000),
+    event_id: d.event_id || ('qualified_' + sha256_(phone).slice(0, 24)), action_source: hasUa ? 'website' : 'other', user_data: user,
     custom_data: { service: SERVICE_NAME, business_type: d.business_type || '', lead_priority: d.lead_priority || '', lead_score: d.auto_score || '', lead_status: 'qualified' } };
   if (hasUa) event.event_source_url = d.page_url || SITE_URL;
   const body = { data: [event] };
@@ -318,7 +332,7 @@ function sendQualifiedCapi_(d) {
   const res = UrlFetchApp.fetch('https://graph.facebook.com/' + CAPI_VERSION + '/' + pixelId + '/events?access_token=' + encodeURIComponent(token),
     { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
   const code = res.getResponseCode(); console.log('Qualified CAPI response: ' + code + ' ' + res.getContentText());
-  return code === 200;
+  return metaAccepted_(res);
 }
 function createQualifiedTrigger() {
   ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'onSheetEdit') ScriptApp.deleteTrigger(t); });
@@ -372,4 +386,43 @@ function isMetaAdLead_(data) {
   var sources = ['metaads', 'meta_ads', 'meta', 'facebook', 'fb', 'instagram', 'ig', 'messenger', 'msg', 'an', 'audience_network'];
   var media = ['metaads', 'meta_ads', 'paid', 'paid_social', 'paidsocial', 'cpc', 'ppc', 'social_paid', 'social_ads', 'paid_ads', 'ads'];
   return sources.indexOf(source) >= 0 && media.indexOf(medium) >= 0;
+}
+
+
+// Durable delivery state. New columns are appended; existing/custom columns stay intact.
+function stored_(sh, cols, row, key) {
+  return cols[key] ? String(sh.getRange(row, cols[key]).getValue() || '').trim() : '';
+}
+function readStoredRow_(sh, cols, row) {
+  const values = sh.getRange(row, 1, 1, sh.getLastColumn()).getValues()[0];
+  const data = {};
+  Object.keys(cols).forEach(key => { data[key] = values[cols[key] - 1] == null ? '' : values[cols[key] - 1]; });
+  return data;
+}
+function stampStored_(sh, cols, row, key) {
+  sh.getRange(row, cols[key]).setNumberFormat('@')
+    .setValue(Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss'));
+}
+function prepareMetaEvent_(sh, cols, row, prefix, suggestedId) {
+  const idKey = prefix + '_event_id', timeKey = prefix + '_event_time';
+  let id = stored_(sh, cols, row, idKey), time = stored_(sh, cols, row, timeKey);
+  if (!id) {
+    id = String(suggestedId).slice(0, 120);
+    sh.getRange(row, cols[idKey]).setNumberFormat('@').setValue(id);
+  }
+  if (!time) {
+    time = String(Math.floor(Date.now() / 1000));
+    sh.getRange(row, cols[timeKey]).setNumberFormat('@').setValue(time);
+  }
+  SpreadsheetApp.flush();
+  return { event_id: id, event_time: Number(time) };
+}
+function canRetryMeta_(eventTime) {
+  const age = Math.floor(Date.now() / 1000) - Number(eventTime);
+  return age >= 0 && age < META_RETRY_WINDOW_SECONDS;
+}
+function metaAccepted_(response) {
+  if (response.getResponseCode() !== 200) return false;
+  try { return Number(JSON.parse(response.getContentText()).events_received) > 0; }
+  catch (_) { return false; }
 }

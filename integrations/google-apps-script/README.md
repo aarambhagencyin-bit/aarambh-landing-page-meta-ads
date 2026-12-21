@@ -2,7 +2,19 @@
 
 `Code.gs` is a complete replacement of the script supplied by the owner. It keeps the same tab, headers, owner notifications, confirmation emails, partial-to-complete row updates, qualified-lead trigger, and recent-activity functions. Tokens remain in existing Script Properties, not in this file.
 
-The conversion rule accepts the owner's current `utm_source=MetaAds&utm_medium=MetaAds` link, case-insensitively, with any campaign name. Standard Meta paid UTM combinations are also accepted. Plain/organic links, Google ad links, old cookies, or `fbclid` alone cannot qualify. Both `Lead` and `QualifiedLead_MetaAds` send functions check the rule. The manual dropdown reads the source/medium from the saved row. Saving a lead or sending owner notifications does not depend on eligibility. Non-ad retries use `lead_id` for deduplication even without a Meta `event_id`.
+The conversion rule accepts the owner's current `utm_source=MetaAds&utm_medium=MetaAds` link, case-insensitively, with any campaign name. Standard Meta paid UTM combinations are also accepted. Plain/organic links, Google ad links, old cookies, or `fbclid` alone cannot qualify. Both `Lead` and `QualifiedLead_MetaAds` send functions check the rule. The manual dropdown reads the source/medium from the saved row. Saving a lead or sending owner notifications does not depend on eligibility.
+
+## One enquiry, one lead
+
+- The shared `lead_id` identifies an enquiry. Partial, complete, retries, and later richer answers update one row. A late partial cannot downgrade a completed enquiry. A genuinely new enquiry with a new ID can create another row even if the phone number is the same.
+- Legacy requests without `lead_id` use `lead_session_id`, then `event_id`, then a deterministic phone fallback. The current website already supplies the same ID for both stages.
+- Durable timestamps and event IDs are stored in new columns appended automatically to the existing Sheet. Duplicate protection does not expire with CacheService. Existing `meta_lead_sent_at` and `qualified_sent_at` values are respected.
+- Meta Lead uses the initial browser event ID, and retries reuse the same ID and event time. Completion never creates another standard Lead after success. Only a response confirming `events_received > 0` marks a Meta delivery successful.
+- Both submission and qualified-edit processing acquire the same script lock. Manual/automatic qualification shares one stored qualified event ID and success timestamp per enquiry.
+- Owner alerts remain one partial notification and one completion update. Retries do not resend those notifications or the lead's confirmation email once their successful delivery is stamped. These two stage messages do not represent two leads.
+- Unknown Meta delivery is retried only within 47 hours of the first attempt, conservatively inside Meta's 48-hour browser/server deduplication window. After that, the lead stays in Sheets and the script logs the unresolved delivery instead of sending a new potentially duplicate event. It does not promise third-party exactly-once delivery across arbitrary outages.
+
+References: [Apps Script shared locks](https://developers.google.com/apps-script/reference/lock/lock-service), [Meta event ID deduplication](https://developers.facebook.com/documentation/ads-commerce/conversions-api/deduplicate-pixel-and-server-events).
 
 ## Install
 
@@ -11,6 +23,6 @@ The conversion rule accepts the owner's current `utm_source=MetaAds&utm_medium=M
 3. Choose **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy** on the existing web-app deployment. Keep its access settings and URL. No change to `APPS_SCRIPT_URL` is needed.
 4. Deploy the accompanying website changes as well. The GitHub push remains blocked until a connected account has write permission.
 
-Local regression tests mock Google services, email, and Meta. They verify that direct partial/complete leads update one row, owner emails still send, direct manual qualification sends nothing, paid leads send one deduplicated Lead, and paid manual qualification sends once. No real Sheets rows or Meta events were created during these tests. `testCapi()` now requires `CAPI_TEST_CODE` before sending a test event.
+Local regression tests mock Google services, email, and Meta. They cover repeated partial/full submissions, fresh executions with an empty cache, out-of-order delivery, later richer answers, missing legacy IDs, uncertain Meta responses, expiry of the safe retry window, distinct later enquiries, and once-per-stage notifications. No real Sheets rows or Meta events were created during these tests. `testCapi()` requires `CAPI_TEST_CODE` before sending a test event.
 
 This does not remove events already recorded by Meta. The external Apps Script project has not been changed automatically by preparing this file.
