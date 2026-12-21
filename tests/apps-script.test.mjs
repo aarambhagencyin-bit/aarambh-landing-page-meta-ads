@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { build } from 'esbuild';
 
 function appsScript(shared) {
   const rows = shared?.rows || [], cache = new Map(), events = shared?.events || [], emails = shared?.emails || [];
@@ -47,6 +49,54 @@ function appsScript(shared) {
 
 const contact = { lead_id: 'lead-1', event_id: 'event-1', full_name: 'Example Enquiry',
   whatsapp_number: '+919876543210', form_location: 'top', user_agent: 'test-browser' };
+
+test('actual website snapshots pass through the API into one complete Sheet row with all seven supplied details', async () => {
+  const compiled = await build({ entryPoints: ['src/lead-capture/payload.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
+  const { buildLeadPayload } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].contents).toString('base64')}`);
+  const handler = createRequire(import.meta.url)('../api/lead.js');
+  const app = appsScript();
+  const previous = { url: process.env.APPS_SCRIPT_URL, upsert: process.env.CRM_LEAD_UPSERT_URL, fetch: global.fetch };
+  process.env.APPS_SCRIPT_URL = 'https://script.google.com/macros/s/test-only/exec';
+  delete process.env.CRM_LEAD_UPSERT_URL;
+  global.fetch = async (url, options) => {
+    assert.equal(url, process.env.APPS_SCRIPT_URL);
+    const receipt = app.submit(JSON.parse(options.body));
+    return { ok: true, text: async () => receipt };
+  };
+  const empty = { business_category: null, pain_point: null, start_timeline: null, website: null, instagram: null };
+  const qualification = { business_category: 'Clinic / Doctor / Healthcare',
+    pain_point: "Getting cheap leads that don't pick up or convert", start_timeline: 'Immediately (Within 7 days)',
+    website: 'https://example.test/', instagram: '@example' };
+  const input = { sessionId: '11111111-1111-4111-8111-111111111111', step1EventId: '22222222-2222-4222-8222-222222222222',
+    fullName: 'Full Form Review', phone: '9876543210', clientIp: null,
+    meta: { external_id: null, fbclid: null, fbc: null, fbp: null, client_user_agent: 'test-browser',
+      event_source_url: 'https://go.aarambhagency.in/', utms: { utm_source: null, utm_medium: null } } };
+  async function send(payload) {
+    const res = { code: 200, setHeader() {}, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
+    await handler({ method: 'POST', headers: {}, body: { ...payload, form_location: 'top' } }, res);
+    assert.equal(res.code, 200);
+  }
+  try {
+    await send(buildLeadPayload({ ...input, stage: 'step_1_partial', qualification: empty, qualifiedEventId: null }));
+    const completed = buildLeadPayload({ ...input, stage: 'step_2_completed', qualification, qualifiedEventId: null });
+    await send(completed); await send(completed);
+    const cols = app.columns(), get = key => app.rows[1][cols[key] - 1];
+    assert.equal(app.rows.length, 2);
+    assert.equal(get('lead_stage'), 'Complete');
+    assert.equal(get('full_name'), input.fullName);
+    assert.equal(get('whatsapp_number'), '+919876543210');
+    assert.equal(get('business_type'), qualification.business_category);
+    assert.equal(get('ads_situation'), qualification.pain_point);
+    assert.equal(get('start_timing'), qualification.start_timeline);
+    assert.equal(get('website_or_instagram'), qualification.website + ' · ' + qualification.instagram);
+    assert.equal(app.events.length, 0);
+    assert.equal(app.emails.length, 2); // one contact alert, one completion alert; retries do not resend
+  } finally {
+    if (previous.url === undefined) delete process.env.APPS_SCRIPT_URL; else process.env.APPS_SCRIPT_URL = previous.url;
+    if (previous.upsert === undefined) delete process.env.CRM_LEAD_UPSERT_URL; else process.env.CRM_LEAD_UPSERT_URL = previous.upsert;
+    global.fetch = previous.fetch;
+  }
+});
 
 test('Apps Script saves and updates direct leads, emails owners, and sends no Lead or QualifiedLead', () => {
   const app = appsScript();

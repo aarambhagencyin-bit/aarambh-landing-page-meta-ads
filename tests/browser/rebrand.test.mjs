@@ -217,6 +217,46 @@ test('native touch gestures and horizontal carousels remain usable', async () =>
   } finally { await context.close(); }
 });
 
+test('autofill in an extra hidden field cannot skip step two or silently discard an enquiry', async () => {
+  for (const location of ['top', 'main']) {
+    const { context, page, submissions } = await freshPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    try {
+      await page.goto(base);
+      const form = page.locator(`[data-lead-capture-root="${location}"]`);
+      await form.locator('input[name="fullName"]').fill('Autofill Review');
+      await form.locator('input[name="phone"]').fill('9876543210');
+      await form.locator('form').evaluate((element) => {
+        let input = element.querySelector('[name="company_fax_hp"]');
+        if (!input) {
+          input = document.createElement('input');
+          input.name = 'company_fax_hp';
+          input.hidden = true;
+          element.appendChild(input);
+        }
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Autofilled business');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await form.getByRole('button', { name: 'Continue', exact: true }).click();
+      await form.getByLabel('Business category', { exact: true }).waitFor();
+      assert.equal(new URL(page.url()).pathname, '/');
+      await page.waitForFunction(() => !document.querySelector('[data-lead-capture-root] .btn-submit:disabled'));
+      assert.equal(submissions.length, 1);
+      assert.equal(submissions[0].status, 'partial');
+      await form.getByLabel('Business category', { exact: true }).selectOption({ index: 1 });
+      await form.getByLabel('What is your biggest challenge?', { exact: true }).selectOption({ index: 1 });
+      await form.getByLabel('How soon do you want to start?', { exact: true }).selectOption({ index: 1 });
+      await form.getByLabel('Business website', { exact: true }).fill('example.test');
+      await form.getByLabel('Instagram handle', { exact: true }).fill('example');
+      await form.getByRole('button', { name: 'Book My Free Call', exact: true }).click();
+      await page.waitForURL('**/thank-you.html?delivery=received');
+      assert.equal(submissions.length, 2);
+      assert.equal(submissions[1].status, 'complete');
+      assert.equal(submissions[1].answers.length, 5);
+      assert.equal(submissions[0].lead_session_id, submissions[1].lead_session_id);
+    } finally { await context.close(); }
+  }
+});
+
 for (const { skip, location } of [{ skip: false, location: 'top' }, { skip: true, location: 'top' }, { skip: false, location: 'main' }]) {
   test(`form validates, saves both revisions, and redirects (${location}, ${skip ? 'skip optional answers' : 'complete answers'})`, async () => {
     const { context, page, submissions, errors } = await freshPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });

@@ -58,7 +58,6 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
   const [step, setStep] = useState<1 | 2>(1);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
-  const [botField, setBotField] = useState('');
   const [qualification, setQualification] = useState<Qualification>(EMPTY_QUALIFICATION);
   const [websiteText, setWebsiteText] = useState('');
   const [instagramText, setInstagramText] = useState('');
@@ -106,10 +105,6 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
   function startLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || stepOneDelivery.current) return;
-    if (botField.trim()) {
-      window.location.assign('thank-you.html');
-      return;
-    }
     if (fullName.trim().length < 2) {
       setError('Please enter your full name.');
       return;
@@ -216,11 +211,6 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
       {step === 1 ? (
         <form className="multi-step-form" onSubmit={startLead} noValidate>
           <div className="form-step active">
-            <div aria-hidden="true" style={{ position: 'absolute', left: '-9999px' }}>
-              <label htmlFor={`${location}-fax`}>Leave this blank</label>
-              <input id={`${location}-fax`} name="company_fax_hp" type="text" autoComplete="off"
-                tabIndex={-1} value={botField} onChange={(event) => setBotField(event.target.value)} />
-            </div>
             <div className="input-group">
               <label className="step-field-label" htmlFor={`${location}-full-name`}>Full name <span className="required">*</span></label>
               <input id={`${location}-full-name`} className="form-input" type="text" name="fullName" autoComplete="off" required

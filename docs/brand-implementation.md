@@ -68,6 +68,8 @@ Review covers 360, 390, 768 and 1440px layouts across all three pages, wheel smo
 
 ## Form completion and existing connection
 
+Browser autofill previously filling the hidden `company_fax_hp` field could take the client directly to bare `thank-you.html` before it sent any request. The client trap and that redirect have been removed. Continue now opens step two after valid contact details; the thank-you navigation happens through completion/Skip & Finish and includes the actual delivery status. A browser regression simulates an unexpected autofilled hidden field in both form locations, fills all five follow-up answers, and checks both revisions. A separate integration regression runs actual client payloads through the API and mocked Apps Script, verifying one Complete row, all seven supplied values, once-per-stage owner alerts and no Meta events for direct traffic. Existing Sheet storage names remain `business_type`, `ads_situation`, `start_timing`, and the combined `website_or_instagram` cell.
+
 The form shows the percentage of valid details answered out of seven. Step two adds the answered/remaining count. The progress bar stays in normal flow and distinguishes answer completeness from successful delivery. Encouragement explains how details improve the free review, without adding scarcity or removing Skip & Finish. The existing Apps Script connection is retained through `APPS_SCRIPT_URL`, including its flat payload and acknowledgement format, with cached old forms supported. This compatibility is covered with mocked upstream tests; no real lead was added to Google Sheets during testing.
 
 ## Paid-visit tracking
