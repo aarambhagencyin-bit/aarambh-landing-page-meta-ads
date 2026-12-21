@@ -63,3 +63,7 @@ Review covers 360, 390, 768 and 1440px layouts across all three pages, wheel smo
 ## Form completion and existing connection
 
 The form shows the percentage and number of valid details answered out of seven, plus how many remain. The sticky progress strip distinguishes answer completeness from successful delivery. Encouragement explains how details improve the free review, without invented scarcity or removing Skip & Finish. The existing Apps Script connection is retained through `APPS_SCRIPT_URL`, including its flat payload and acknowledgement format, with cached old forms supported. This compatibility is covered with mocked upstream tests; no real lead was added to Google Sheets during testing.
+
+## Paid-visit tracking
+
+Meta tracking is now gated by the current URL, including the supplied `MetaAds` / `MetaAds` convention. Campaign names are unrestricted. Browser bootstrap, browser Lead events, payloads and the relay use the same eligibility rule. Direct enquiries still save normally. A ready-to-paste replacement of the supplied Apps Script is included under `integrations/google-apps-script/Code.gs`; that external project must be updated separately to enforce filtering on manual qualified events too. Website and Apps Script tests mock Meta, Sheets and email services, with no real test enquiries or campaign events sent.

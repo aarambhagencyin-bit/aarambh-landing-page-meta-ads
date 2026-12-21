@@ -3,6 +3,7 @@ import {
   calculateLeadScore, type Qualification
 } from './leadScoring';
 import type { MetaTracking, Utms } from './metaTracking';
+import { isMetaAdVisit } from './adAttribution';
 
 export type AnswerValue = string | number | boolean | string[] | null;
 export type FormAnswer = {
@@ -18,6 +19,8 @@ export type FormSubmission = {
   form_id: string;
   form_version: string;
   form_location?: 'top' | 'main';
+  is_meta_ad_lead: boolean;
+  send_meta_events: boolean;
   lead_session_id: string;
   revision: number;
   status: 'partial' | 'complete';
@@ -31,7 +34,7 @@ export type FormSubmission = {
     is_qualified: boolean;
   } | null;
   meta_capi_data?: {
-    step1_lead_event_id: string;
+    step1_lead_event_id: string | null;
     step2_qualified_event_id: string | null;
     fbclid: string | null;
     fbc: string | null;
@@ -92,8 +95,11 @@ type LeadInput = {
 function buildSnapshot(input: LeadInput, formVersion: string, revision: number,
   status: FormSubmission['status'], stepId: string): FormSubmission {
   const complete = status === 'complete';
+  const eligible = isMetaAdVisit(input.meta.utms);
   return {
     schema_version: 2,
+    is_meta_ad_lead: eligible,
+    send_meta_events: eligible,
     form_id: 'meta_ads_landing',
     form_version: formVersion,
     lead_session_id: input.sessionId,
@@ -115,11 +121,11 @@ function buildSnapshot(input: LeadInput, formVersion: string, revision: number,
       }
     }),
     meta_capi_data: {
-      step1_lead_event_id: input.step1EventId,
-      step2_qualified_event_id: complete ? input.qualifiedEventId : null,
-      fbclid: input.meta.fbclid,
-      fbc: input.meta.fbc,
-      fbp: input.meta.fbp,
+      step1_lead_event_id: eligible ? input.step1EventId : null,
+      step2_qualified_event_id: eligible && complete ? input.qualifiedEventId : null,
+      fbclid: eligible ? input.meta.fbclid : null,
+      fbc: eligible ? input.meta.fbc : null,
+      fbp: eligible ? input.meta.fbp : null,
       client_ip_address: input.clientIp,
       client_user_agent: input.meta.client_user_agent,
       event_source_url: input.meta.event_source_url

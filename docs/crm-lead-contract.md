@@ -94,3 +94,10 @@ For errors, return JSON with an HTTP 4xx or 5xx status:
 - Validate the common envelope and phone number. The page relay validates its own question choices and recalculates its score before forwarding.
 
 The existing CRM create webhook remains in use for contact capture while the new upsert endpoint is unavailable. It cannot update the same lead. The local relay will switch all revisions to the new endpoint when `CRM_LEAD_UPSERT_URL` is configured.
+
+
+## Ad attribution versus lead storage
+
+All enquiries are stored regardless of their marketing source. `is_meta_ad_lead` and `send_meta_events` are computed from current-visit UTM source and medium. The owner's current ad links use `utm_source=MetaAds&utm_medium=MetaAds`; the campaign name is unrestricted. Standard Meta paid UTMs are supported too. `fbclid` or a Meta cookie alone never enables conversion events.
+
+For non-ad leads, `meta_capi_data.step1_lead_event_id` and `step2_qualified_event_id` are null, as are `fbclid`, `fbc` and `fbp`. The relay still validates and stores contact/qualification data, and does not require Meta event IDs on non-ad submissions. CRM integrations **must honor `send_meta_events: false`** before sending any Meta Lead or QualifiedLead; do not generate replacement event IDs for excluded records. Apps Script receives the same flags and an empty flat `event_id` for non-ad leads. The updated Apps Script in `integrations/google-apps-script/Code.gs` also filters the manual qualified-lead dropdown by the row's source/medium.

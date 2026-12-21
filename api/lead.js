@@ -1,6 +1,6 @@
 const { createHash } = require('node:crypto');
 const {
-  BUSINESS_CATEGORY_BY_ID, PAIN_POINT_BY_ID, START_TIMELINE_BY_ID, calculateLeadScore
+  BUSINESS_CATEGORY_BY_ID, PAIN_POINT_BY_ID, START_TIMELINE_BY_ID, calculateLeadScore, isMetaAdVisit
 } = require('../server/lead-scoring.cjs');
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -130,10 +130,16 @@ function knownFormAnswers(data) {
     qualification
   });
   const meta = data.meta_capi_data;
-  if (!meta || !UUID_V4.test(meta.step1_lead_event_id || '')) return null;
-  if (scoring.is_qualified && data.status === 'complete' &&
+  if (!meta || (data.send_meta_events && !UUID_V4.test(meta.step1_lead_event_id || ''))) return null;
+  if (data.send_meta_events && scoring.is_qualified && data.status === 'complete' &&
       !UUID_V4.test(meta.step2_qualified_event_id || '')) return null;
-  meta.step2_qualified_event_id = scoring.is_qualified && data.status === 'complete'
+  if (!data.send_meta_events) {
+    meta.step1_lead_event_id = null;
+    meta.fbclid = null;
+    meta.fbc = null;
+    meta.fbp = null;
+  }
+  meta.step2_qualified_event_id = data.send_meta_events && scoring.is_qualified && data.status === 'complete'
     ? meta.step2_qualified_event_id : null;
   const lead = { ...data, answers, scoring, meta_capi_data: meta };
   Object.defineProperty(lead, 'qualification', { value: qualification });
@@ -160,6 +166,8 @@ function normaliseSubmission(raw) {
   if (!answers || !tracking) return null;
   const data = {
     schema_version: 2,
+    is_meta_ad_lead: isMetaAdVisit(tracking.utms),
+    send_meta_events: isMetaAdVisit(tracking.utms),
     form_id: raw.form_id,
     form_version: raw.form_version,
     lead_session_id: raw.lead_session_id,
@@ -177,6 +185,8 @@ function normaliseSubmission(raw) {
 
 function legacyPayload(lead) {
   return {
+    is_meta_ad_lead: lead.is_meta_ad_lead,
+    send_meta_events: lead.send_meta_events,
     lead_session_id: lead.lead_session_id,
     submission_stage: lead.revision === 1 ? 'step_1_partial' : 'step_2_completed',
     submitted_at: lead.submitted_at,
@@ -199,8 +209,10 @@ function error(res, status, code, message) {
 function sheetsPayload(lead, req, location) {
   const answers = lead.qualification;
   return {
+    is_meta_ad_lead: lead.is_meta_ad_lead,
+    send_meta_events: lead.send_meta_events,
     lead_id: lead.lead_session_id,
-    event_id: lead.meta_capi_data.step1_lead_event_id,
+    event_id: lead.meta_capi_data.step1_lead_event_id || '',
     lead_stage: lead.status,
     full_name: lead.contact.full_name,
     whatsapp_number: lead.contact.phone_e164,
@@ -265,7 +277,15 @@ module.exports = async (req, res) => {
         !['partial', 'complete'].includes(raw.lead_stage)) {
       return error(res, 422, 'INVALID_SUBMISSION', 'Invalid lead submission');
     }
+    const eligible = isMetaAdVisit(raw);
     return forwardToSheets({ ...raw,
+      is_meta_ad_lead: eligible,
+      send_meta_events: eligible,
+      event_id: eligible ? raw.event_id : '',
+      fbclid: eligible ? raw.fbclid : '',
+      fbc: eligible ? raw.fbc : '',
+      fbp: eligible ? raw.fbp : '',
+      external_id: eligible ? raw.external_id : '',
       client_ip: String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim()
     }, res);
   }

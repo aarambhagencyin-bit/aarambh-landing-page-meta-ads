@@ -258,3 +258,39 @@ test('favicon fallbacks, manifest icons and supplied sharing image are served co
     }
   } finally { await context.close(); }
 });
+
+for (const { query, paid } of [
+  { query: '', paid: false },
+  { query: '?fbclid=organic-shared-link', paid: false },
+  { query: '?utm_source=google&utm_medium=cpc', paid: false },
+  { query: '?utm_source=MetaAds&utm_medium=MetaAds&utm_campaign=any-changing-name', paid: true }
+]) {
+  test(`campaign counting is ${paid ? 'enabled' : 'disabled'} while both revisions still save: ${query || 'plain URL'}`, async () => {
+    const { context, page, submissions } = await freshPage({ reducedMotion: 'reduce' });
+    try {
+      // Seed an old paid visit and Meta cookies: the current URL must still win.
+      await context.addCookies([{ name: '_fbc', value: 'fb.1.123.old-ad', domain: '127.0.0.1', path: '/' }]);
+      await page.goto(`${base}/?utm_source=MetaAds&utm_medium=MetaAds&utm_campaign=previous`);
+      await page.goto(`${base}/${query}`);
+      const top = page.locator('[data-lead-capture-root="top"]');
+      await top.locator('input[name="fullName"]').fill('Attribution Review');
+      await top.locator('input[name="phone"]').fill('9876543210');
+      await top.getByRole('button', { name: 'Continue' }).click();
+      await top.locator('select').waitFor();
+      const leads = await page.evaluate(() => (window.fbq?.queue || []).filter((event) => event[1] === 'Lead').length);
+      assert.equal(leads, paid ? 1 : 0);
+      assert.equal(await page.locator('script[src*="connect.facebook.net"]').count(), paid ? 1 : 0);
+      await top.getByRole('button', { name: 'Skip & Finish' }).click();
+      await page.waitForURL('**/thank-you.html?**');
+      assert.equal(submissions.length, 2);
+      for (const payload of submissions) {
+        assert.equal(payload.send_meta_events, paid);
+        assert.equal(payload.is_meta_ad_lead, paid);
+        assert.equal(Boolean(payload.meta_capi_data.step1_lead_event_id), paid);
+        assert.equal(payload.contact.full_name, 'Attribution Review');
+      }
+      assert.equal(await page.locator('script[src*="connect.facebook.net"]').count(), paid ? 1 : 0);
+      assert.equal(new URL(page.url()).searchParams.get('delivery'), 'received');
+    } finally { await context.close(); }
+  });
+}

@@ -70,7 +70,7 @@ test('payload carries a versioned answer snapshot and event IDs', () => {
     fbclid: 'test-click', fbc: 'fb.1.123.test-click', fbp: 'fb.1.123.browser',
     client_ip_address: null, client_user_agent: 'test browser',
     event_source_url: 'https://example.com/?fbclid=test-click',
-    utms: { utm_source: 'meta', utm_medium: null, utm_campaign: null,
+    utms: { utm_source: 'meta', utm_medium: 'paid_social', utm_campaign: null,
       utm_content: null, utm_term: null, ad_id: null, adset_id: null, campaign_id: null }
   };
   const payload = payloads.buildLeadPayload({
@@ -108,7 +108,7 @@ test('payload carries a versioned answer snapshot and event IDs', () => {
 test('Step 1 fires one Meta Lead event with its matching event ID', () => {
   const calls = [];
   globalThis.window = { fbq: (...args) => calls.push(args) };
-  metaTracking.fireStep1LeadEvent('step1-event-uuid');
+  metaTracking.fireStep1LeadEvent('step1-event-uuid', { utms: { utm_source: 'meta', utm_medium: 'paid_social' } });
   assert.deepEqual(calls, [['track', 'Lead', {}, { eventID: 'step1-event-uuid' }]]);
 });
 
@@ -202,4 +202,50 @@ test('booking CTAs target the new form and the thank-you scripts parse', () => {
   const inlineScripts = [...thanks.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
     .map((match) => match[1].trim()).filter(Boolean);
   for (const source of inlineScripts) new vm.Script(source);
+});
+
+
+test('organic and non-Meta traffic never fire a browser Lead event', () => {
+  const calls = [];
+  globalThis.window = { fbq: (...args) => calls.push(args) };
+  for (const utms of [{}, { utm_source: 'google', utm_medium: 'cpc' },
+    { utm_source: 'facebook', utm_medium: 'organic' }, { utm_source: 'meta' }]) {
+    metaTracking.fireStep1LeadEvent('organic-event', { utms });
+  }
+  assert.deepEqual(calls, []);
+});
+
+test('plain visits reset previous paid UTMs and cannot inherit Meta cookies for conversion eligibility', () => {
+  const saved = new Map();
+  globalThis.sessionStorage = { getItem: (key) => saved.get(key) || null, setItem: (key, value) => saved.set(key, value) };
+  globalThis.document = { cookie: '_fbp=fb.browser; _fbc=fb.1.123.old-click' };
+  globalThis.window = { location: {
+    search: '?utm_source=fb&utm_medium=paid_social&fbclid=new-click',
+    href: 'https://example.test/?utm_source=fb&utm_medium=paid_social&fbclid=new-click'
+  } };
+  const paid = metaTracking.captureMetaTracking();
+  assert.equal(paid.utms.utm_source, 'fb');
+  assert.ok(paid.fbc.endsWith('.new-click'));
+  globalThis.window.location = { search: '', href: 'https://example.test/' };
+  const direct = metaTracking.captureMetaTracking();
+  assert.equal(direct.utms.utm_source, null);
+  assert.equal(direct.utms.utm_medium, null);
+  assert.equal(direct.fbclid, null);
+  assert.equal(direct.fbp, null);
+  assert.equal(direct.fbc, null);
+  assert.equal(direct.event_source_url, 'https://example.test/');
+});
+
+test('non-ad payloads retain contact and answers but suppress both Meta event IDs', () => {
+  const data = payloads.buildLeadPayload({ stage: 'step_2_completed', sessionId: 'session',
+    step1EventId: 'unused-event', qualifiedEventId: 'unused-qualified',
+    fullName: 'Ramesh Patel', phone: '9876543210', qualification: empty, clientIp: null,
+    meta: { fbclid: 'stale-click', fbc: 'stale-fbc', fbp: 'stale-fbp',
+      client_user_agent: 'test', event_source_url: 'https://example.test/', utms: {} } });
+  assert.equal(data.contact.full_name, 'Ramesh Patel');
+  assert.equal(data.is_meta_ad_lead, false);
+  assert.equal(data.send_meta_events, false);
+  assert.equal(data.meta_capi_data.step1_lead_event_id, null);
+  assert.equal(data.meta_capi_data.step2_qualified_event_id, null);
+  assert.equal(data.meta_capi_data.fbp, null);
 });

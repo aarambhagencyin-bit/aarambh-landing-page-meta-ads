@@ -20,6 +20,7 @@
     "src/lead-capture/**/*.ts",
     "src/lead-capture/**/*.tsx",
     "vite.form.config.ts",
-    "src/page-scroll.ts"
+    "src/page-scroll.ts",
+    "src/meta-pixel.ts"
   ]
 }

@@ -125,31 +125,9 @@
        META PIXEL BASE CODE
        Dataset ID 1740121744339013 | Fires: PageView (homepage)
        ===================================================================== -->
-  <!-- Meta Pixel Code -->
-<script>
-!function(f,b,e,v,n,t,s)
-{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-n.queue=[];t=b.createElement(e);t.async=!0;
-t.src=v;s=b.getElementsByTagName(e)[0];
-s.parentNode.insertBefore(t,s)}(window, document,'script',
-'https://connect.facebook.net/en_US/fbevents.js');
+  <!-- Meta tracking is enabled only for the current Meta paid-ad visit. -->
+  <script src="assets/meta-pixel.js?v=meta-attribution-2026" defer></script>
 
-var xid = '';
-try {
-  xid = localStorage.getItem('aarambh_xid') || '';
-  if (!xid) {
-    xid = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random().toString(36).slice(2));
-    localStorage.setItem('aarambh_xid', xid);
-  }
-} catch (e) {}
-fbq('init', '1740121744339013', xid ? { external_id: xid } : {});
-fbq('track', 'PageView');
-</script>
-<noscript><img height="1" width="1" style="display:none" alt=""
-  src="https://www.facebook.com/tr?id=1740121744339013&ev=PageView&noscript=1"/></noscript>
-<!-- End Meta Pixel Code -->
 <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
         c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
@@ -1137,7 +1115,7 @@ If you need a complete website, we can build that too. Landing pages and full we
   <script src="assets/page-scroll.js?v=brand-2026" defer></script>
   <!-- Vanilla JavaScript -->
   <script src="script.js?v=brand-2026"></script>
-  <script type="module" src="assets/lead-form.js?v=form-progress-2026"></script>
+  <script type="module" src="assets/lead-form.js?v=meta-attribution-2026"></script>
   <script src="src/components/RecentBookingsNotification.js?v=2" defer></script>
 </body>
 </html>

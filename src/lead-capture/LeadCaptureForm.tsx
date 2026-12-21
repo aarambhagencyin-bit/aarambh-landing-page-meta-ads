@@ -8,6 +8,7 @@ import { flushPendingWebhooks, sendWebhook, type DeliveryResult } from './webhoo
 import { buildLeadPayload, type FormSubmission } from './payload';
 import { confirmationStatus, redirectToThankYou } from './confirmation';
 import { formProgress } from './formProgress';
+import { isMetaAdVisit } from './adAttribution';
 
 const EMPTY_QUALIFICATION: Qualification = {
   business_category: null, pain_point: null, start_timeline: null,
@@ -121,7 +122,7 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
     setError('');
     if (!ids.current) {
       ids.current = { session: uuidV4(), step1Event: uuidV4() };
-      fireStep1LeadEvent(ids.current.step1Event);
+      fireStep1LeadEvent(ids.current.step1Event, tracking.current || captureMetaTracking());
     }
     const payload = buildPayload('step_1_partial', EMPTY_QUALIFICATION, null);
     setStep(2);
@@ -163,11 +164,12 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
       const stepTwoResult = await sendWebhook(payload);
       redirectToThankYou({
         status: confirmationStatus(stepOneResult, stepTwoResult),
+        is_meta_ad_lead: isMetaAdVisit((tracking.current || captureMetaTracking()).utms),
         full_name: fullName.trim(), phone_e164: `91${phone}`, qualification: answers
       });
     } catch {
       redirectToThankYou({
-        status: 'failed', full_name: fullName.trim(),
+        status: 'failed', is_meta_ad_lead: isMetaAdVisit((tracking.current || captureMetaTracking()).utms), full_name: fullName.trim(),
         phone_e164: `91${phone}`, qualification: answers
       });
     } finally {

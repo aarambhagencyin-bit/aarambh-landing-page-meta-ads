@@ -28,33 +28,8 @@
     <link rel="stylesheet" href="style.css?v=web-kit-2026">
 
     <!-- Meta Pixel (Dataset ID 1740121744339013) - PageView only -->
-    <!-- Meta Pixel Code -->
-  <script>
-  !function(f,b,e,v,n,t,s)
-  {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-  n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-  if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-  n.queue=[];t=b.createElement(e);t.async=!0;
-  t.src=v;s=b.getElementsByTagName(e)[0];
-  s.parentNode.insertBefore(t,s)}(window, document,'script',
-  'https://connect.facebook.net/en_US/fbevents.js');
-  var xid = '', am = {};
-  try {
-    xid = localStorage.getItem('aarambh_xid') || '';
-    am = JSON.parse(sessionStorage.getItem('aarambh_am') || '{}');
-  } catch (e) {}
-  var ud = { country: 'in' };
-  if (xid) ud.external_id = xid;
-  if (am.ph) ud.ph = am.ph;
-  if (am.em) ud.em = am.em;
-  if (am.fn) ud.fn = am.fn;
-  if (am.ln) ud.ln = am.ln;
-  fbq('init', '1740121744339013', ud);
-  fbq('track', 'PageView');
-  </script> 
-  <!-- End Meta Pixel Code -->
-    <noscript><img height="1" width="1" style="display:none" alt=""
-      src="https://www.facebook.com/tr?id=1740121744339013&ev=PageView&noscript=1"/></noscript>
+    <!-- Meta tracking is enabled only for the current Meta paid-ad visit. -->
+  <script src="assets/meta-pixel.js?v=meta-attribution-2026" defer></script>
   </head>
   <body class="ty-page">
 

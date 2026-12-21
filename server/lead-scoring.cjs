@@ -17,9 +17,9 @@ var __copyProps = (to, from, except, desc) => {
 };
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-// src/lead-capture/leadScoring.ts
-var leadScoring_exports = {};
-__export(leadScoring_exports, {
+// src/lead-capture/serverHelpers.ts
+var serverHelpers_exports = {};
+__export(serverHelpers_exports, {
   BUSINESS_CATEGORIES: () => BUSINESS_CATEGORIES,
   BUSINESS_CATEGORY_BY_ID: () => BUSINESS_CATEGORY_BY_ID,
   PAIN_POINTS: () => PAIN_POINTS,
@@ -27,9 +27,12 @@ __export(leadScoring_exports, {
   START_TIMELINES: () => START_TIMELINES,
   START_TIMELINE_BY_ID: () => START_TIMELINE_BY_ID,
   calculateLeadScore: () => calculateLeadScore,
+  isMetaAdVisit: () => isMetaAdVisit,
   normaliseIndianPhone: () => normaliseIndianPhone
 });
-module.exports = __toCommonJS(leadScoring_exports);
+module.exports = __toCommonJS(serverHelpers_exports);
+
+// src/lead-capture/leadScoring.ts
 var BUSINESS_CATEGORY_BY_ID = {
   healthcare: "Clinic / Doctor / Healthcare",
   real_estate: "Real Estate / Construction",
@@ -97,6 +100,16 @@ function calculateLeadScore(data) {
   const lead_tier = score >= 80 ? "Tier A - Hot SQL" : score >= 50 ? "Tier B - Warm MQL" : "Tier C - Low Intent";
   return { lead_score: score, lead_tier, is_qualified: score >= 80 };
 }
+
+// src/lead-capture/adAttribution.ts
+var META_SOURCES = /* @__PURE__ */ new Set(["metaads", "meta_ads", "meta", "facebook", "fb", "instagram", "ig", "messenger", "msg", "an", "audience_network"]);
+var PAID_MEDIA = /* @__PURE__ */ new Set(["metaads", "meta_ads", "paid", "paid_social", "paidsocial", "cpc", "ppc", "social_paid", "social_ads", "paid_ads", "ads"]);
+function label(value) {
+  return typeof value === "string" ? value.trim().toLowerCase().replace(/[\s-]+/g, "_") : "";
+}
+function isMetaAdVisit(utms) {
+  return META_SOURCES.has(label(utms?.utm_source)) && PAID_MEDIA.has(label(utms?.utm_medium));
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   BUSINESS_CATEGORIES,
@@ -106,5 +119,6 @@ function calculateLeadScore(data) {
   START_TIMELINES,
   START_TIMELINE_BY_ID,
   calculateLeadScore,
+  isMetaAdVisit,
   normaliseIndianPhone
 });

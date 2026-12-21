@@ -22,7 +22,7 @@ const base = {
     client_user_agent: 'test', event_source_url: 'https://example.test/'
   },
   utms: {
-    utm_source: null, utm_medium: null, utm_campaign: null, utm_content: null,
+    utm_source: 'MetaAds', utm_medium: 'MetaAds', utm_campaign: null, utm_content: null,
     utm_term: null, ad_id: null, adset_id: null, campaign_id: null
   }
 };
@@ -234,12 +234,12 @@ test('cached old forms keep forwarding unchanged to Apps Script with server-deri
   };
   const original = { full_name: 'Ramesh Patel', whatsapp_number: '+919876543210',
     lead_id: 'pl_old', event_id: 'lead_old', lead_stage: 'complete',
-    business_name_city: 'Example Ahmedabad', ad_budget: '₹30,000–₹50,000', external_id: 'existing-pixel-id' };
+    utm_source: 'meta', utm_medium: 'paid_social', business_name_city: 'Example Ahmedabad', ad_budget: '₹30,000–₹50,000', external_id: 'existing-pixel-id' };
   const res = response();
   await leadHandler({ method: 'POST', body: JSON.stringify(original),
     headers: { 'x-forwarded-for': '192.0.2.1, 192.0.2.2' } }, res);
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(forwarded, { ...original, client_ip: '192.0.2.1' });
+  assert.deepEqual(forwarded, { ...original, is_meta_ad_lead: true, send_meta_events: true, client_ip: '192.0.2.1' });
 });
 
 test('Apps Script errors and unrecognized acknowledgements never claim successful delivery', async () => {
@@ -265,5 +265,31 @@ test('explicit CRM upsert retains precedence over an existing Apps Script settin
   };
   assert.equal((await submit(base)).statusCode, 200);
   assert.equal(called, process.env.CRM_LEAD_UPSERT_URL);
+  delete process.env.APPS_SCRIPT_URL;
+});
+
+
+test('organic submissions still reach Sheets while server filtering overrides claimed ad eligibility', async () => {
+  sheetsEnvironment();
+  const calls = [];
+  global.fetch = async (url, options) => {
+    calls.push(JSON.parse(options.body));
+    return { ok: true, text: async () => 'ok' };
+  };
+  const organic = { ...base, is_meta_ad_lead: true, send_meta_events: true,
+    utms: { ...base.utms, utm_source: null, utm_medium: null },
+    meta_capi_data: { ...base.meta_capi_data, step1_lead_event_id: null, fbc: 'old-click' } };
+  assert.equal((await submit(organic)).statusCode, 200);
+  assert.equal((await submit({ ...organic, revision: 2, status: 'complete', step_id: 'qualification', answers: tierAAnswers })).statusCode, 200);
+  assert.equal(calls.length, 2);
+  for (const body of calls) {
+    assert.equal(body.full_name, 'Ramesh Patel');
+    assert.equal(body.whatsapp_number, '+919876543210');
+    assert.equal(body.send_meta_events, false);
+    assert.equal(body.is_meta_ad_lead, false);
+    assert.equal(body.event_id, '');
+    assert.equal(body.fbc, '');
+  }
+  assert.equal(calls[1].business_type, 'Clinic / Doctor / Healthcare');
   delete process.env.APPS_SCRIPT_URL;
 });

@@ -4,6 +4,7 @@ import type { DeliveryResult } from './webhook';
 export type ConfirmationStatus = 'received' | 'partial_only' | 'queued' | 'failed';
 
 export type Confirmation = {
+  is_meta_ad_lead?: boolean;
   status: ConfirmationStatus;
   full_name: string;
   phone_e164: string;
@@ -27,5 +28,5 @@ export function redirectToThankYou(confirmation: Confirmation): void {
       ln: nameParts.length > 1 ? nameParts[nameParts.length - 1] : ''
     }));
   } catch { /* The status remains available in the URL. */ }
-  window.location.assign(`thank-you.html?delivery=${confirmation.status}`);
+  window.location.assign(`thank-you.html?delivery=${confirmation.status}${confirmation.is_meta_ad_lead ? '&meta_ad=1' : ''}`);
 }

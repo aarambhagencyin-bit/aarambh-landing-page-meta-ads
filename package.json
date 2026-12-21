@@ -3,14 +3,15 @@
   "private": true,
   "scripts": {
     "build:form": "vite build --config vite.form.config.ts && npm run build:relay && npm run build:queue",
-    "build:relay": "esbuild src/lead-capture/leadScoring.ts --bundle --platform=node --format=cjs --outfile=server/lead-scoring.cjs",
+    "build:relay": "esbuild src/lead-capture/serverHelpers.ts --bundle --platform=node --format=cjs --outfile=server/lead-scoring.cjs",
     "build:queue": "esbuild src/lead-capture/queue-retry.ts --bundle --platform=browser --format=iife --minify --outfile=assets/lead-queue.js",
     "dev": "node --env-file=.env.local dev-server.js",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
     "build:scroll": "esbuild src/page-scroll.ts --bundle --platform=browser --format=iife --target=es2022 --minify --outfile=assets/page-scroll.js",
-    "build": "npm run build:form && npm run build:scroll",
-    "test:browser": "node --test tests/browser/*.test.mjs"
+    "build": "npm run build:form && npm run build:scroll && npm run build:tracking",
+    "test:browser": "node --test tests/browser/*.test.mjs",
+    "build:tracking": "esbuild src/meta-pixel.ts --bundle --platform=browser --format=iife --target=es2022 --minify --outfile=assets/meta-pixel.js"
   },
   "dependencies": {
     "lenis": "1.3.32",

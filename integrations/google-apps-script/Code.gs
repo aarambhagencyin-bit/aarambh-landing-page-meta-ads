@@ -1,0 +1,375 @@
+// Replacement for the owner's supplied Code.gs. Attribution is gated at both
+// Meta send functions; saving, notifications and the existing Sheet remain active.
+const SHEET_NAME = 'Meta Ads Leads';
+const NOTIFY_EMAIL = 'aarambhagency.in@gmail.com';
+const NOTIFY_EMAILS = ['aarambhagency.in@gmail.com', 'daxjoshi4@gmail.com'];
+const NOTIFY_ON_PARTIAL = true;
+const SEND_LEAD_ON_PARTIAL = true;
+const CAPI_VERSION = 'v24.0';
+const SERVICE_NAME = 'meta_ads';
+const LEAD_COLUMN_HEADER = 'lead';
+const QUALIFIED_EVENT_NAME = 'QualifiedLead_MetaAds';
+const NOT_QUALIFIED_LABEL = 'not qualified lead';
+const SITE_URL = 'https://go.aarambhagency.in/';
+const SEND_CONFIRMATION_EMAIL = true;
+const RESPONSE_TIME_TEXT = 'within 1 working day';
+const WHATSAPP_LINK = 'https://wa.me/917016160667';
+const AUTO_SEND_QUALIFIED_EVENT = false;
+const HEADERS = [
+  'timestamp','full_name','whatsapp_number','business_type','ad_budget',
+  'lead_priority','form_location','utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbclid',
+  'page_url','submitted_at','email','business_name_city','ads_situation','main_goal','start_timing',
+  'decision_maker','website_or_instagram','auto_score','lead_id','lead_stage','fbp','fbc','external_id',
+  'user_agent','qualified_sent_at','meta_lead_sent_at'
+];
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+    const data = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (data.company_fax_hp || data.hp_check) return out_('ignored');
+    const isPartial = String(data.lead_stage || '').toLowerCase() === 'partial';
+    const leadId = str_(data.lead_id, 60);
+    const cache = CacheService.getScriptCache();
+    // Organic submissions have no Meta event ID; lead_id still deduplicates retries.
+    const dedupeIdentity = data.event_id || leadId;
+    const dedupeKey = (!isPartial && dedupeIdentity) ? 'lead_' + String(dedupeIdentity).slice(0, 80) : '';
+    if (dedupeKey && cache.get(dedupeKey)) return out_('ok');
+    const name = str_(data.full_name, 80);
+    const phone = str_(data.whatsapp_number, 20);
+    if (name.length < 2 || !/^\+91[6-9]\d{9}$/.test(phone)) return out_('invalid');
+    const budget = str_(data.ad_budget, 40);
+    const email = cleanEmail_(data.email);
+    const priority = isPartial ? '' : priority_(budget);
+    const score = isPartial ? '' : score_(data, priority);
+    const row = {
+      timestamp: Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss'),
+      full_name: name, whatsapp_number: phone, business_type: str_(data.business_type, 60),
+      ad_budget: budget, lead_priority: priority, form_location: str_(data.form_location, 20),
+      utm_source: str_(data.utm_source, 100), utm_medium: str_(data.utm_medium, 100),
+      utm_campaign: str_(data.utm_campaign, 150), utm_content: str_(data.utm_content, 150),
+      utm_term: str_(data.utm_term, 150), fbclid: str_(data.fbclid, 300),
+      page_url: str_(data.page_url, 300), submitted_at: str_(data.submitted_at, 40), email: email,
+      business_name_city: str_(data.business_name_city, 120), ads_situation: str_(data.ads_situation, 60),
+      main_goal: str_(data.main_goal, 80), start_timing: str_(data.start_timing, 40),
+      decision_maker: str_(data.decision_maker, 60), website_or_instagram: str_(data.website_or_instagram, 150),
+      auto_score: score, lead_id: leadId, lead_stage: isPartial ? 'Partial' : 'Complete',
+      fbp: str_(data.fbp, 200), fbc: str_(data.fbc, 300), external_id: str_(data.external_id, 100),
+      user_agent: str_(data.user_agent, 300), qualified_sent_at: ''
+    };
+    const sheet = getSheet_();
+    const cols = ensureHeaders_(sheet);
+    let rowNumber = findRowByLeadId_(sheet, cols, leadId);
+    const isNewRow = !rowNumber;
+    if (rowNumber) updateRow_(sheet, cols, rowNumber, row, isPartial);
+    else {
+      const values = new Array(sheet.getLastColumn()).fill('');
+      HEADERS.forEach(h => { values[cols[h] - 1] = row[h] || ''; });
+      const range = sheet.getRange(sheet.getLastRow() + 1, 1, 1, values.length);
+      range.setNumberFormat('@');
+      range.setValues([values]);
+      rowNumber = range.getRow();
+    }
+    if (dedupeKey) cache.put(dedupeKey, '1', 21600);
+    const metaCol = cols['meta_lead_sent_at'];
+    const stamp = () => Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss');
+    const alreadyCounted = !!(metaCol && String(sheet.getRange(rowNumber, metaCol).getValue()).trim());
+    const markCounted = () => { if (metaCol) sheet.getRange(rowNumber, metaCol).setNumberFormat('@').setValue(stamp()); };
+    if (isPartial) {
+      if (SEND_LEAD_ON_PARTIAL && !alreadyCounted && data.event_id) {
+        try { if (sendCapi_(data, '', '', 'Partial')) markCounted(); } catch (err) { console.error('CAPI error (partial): ' + err); }
+      }
+      if (NOTIFY_ON_PARTIAL && isNewRow) {
+        try {
+          notifyOwners_('[Meta Ads] New partial lead: ' + name + ' (form not finished)',
+            name + '\n' + phone + '\n\nThey have entered name + WhatsApp number but have not finished the form yet.' +
+            '\nIf they finish it, the same sheet row is completed and you get a second email.' +
+            '\n\nSource: ' + (row.utm_source || '-') + ' / ' + (row.utm_campaign || '-') + '\nPage: ' + (row.page_url || '-'));
+        } catch (err) { console.error('Email error (partial): ' + err); }
+      }
+      return out_('ok');
+    }
+    if (alreadyCounted) console.log('Lead already counted in Meta when the number was saved, so no second Lead event is sent.');
+    else {
+      try { if (sendCapi_(data, priority, score, 'Complete')) markCounted(); } catch (err) { console.error('CAPI error: ' + err); }
+    }
+    if (AUTO_SEND_QUALIFIED_EVENT && score === 'Hot') {
+      try {
+        const ok = sendQualifiedCapi_({
+          full_name: name, whatsapp_number: phone, email: email,
+          fbp: row.fbp, fbc: row.fbc, external_id: row.external_id, user_agent: row.user_agent,
+          page_url: row.page_url, business_type: row.business_type, lead_priority: priority, auto_score: score,
+          utm_source: row.utm_source, utm_medium: row.utm_medium, send_meta_events: isMetaAdLead_(data)
+        });
+        const qCol = cols['qualified_sent_at'];
+        if (ok && qCol) sheet.getRange(rowNumber, qCol).setNumberFormat('@').setValue(stamp());
+      } catch (err) { console.error('Auto qualified error: ' + err); }
+    }
+    if (NOTIFY_EMAILS.length) {
+      try {
+        notifyOwners_('[Meta Ads] ' + (score === 'Hot' ? '🔥 ' : '') + (isNewRow ? 'New lead: ' : 'Form completed: ') + name,
+          name + '  (' + score + ')\n' + phone + (email ? '\n' + email : '') +
+          '\n\nBusiness: ' + row.business_type + ' | ' + row.business_name_city +
+          '\nMeta ads now: ' + row.ads_situation + '\nGoal: ' + row.main_goal +
+          '\nAd budget: ' + budget + ' (' + priority + ')' + '\nStart: ' + row.start_timing +
+          '\nDecides: ' + row.decision_maker + (row.website_or_instagram ? '\nWebsite / Instagram: ' + row.website_or_instagram : ''));
+      } catch (err) { console.error('Email error: ' + err); }
+    }
+    if (SEND_CONFIRMATION_EMAIL && email) {
+      try { sendConfirmationEmail_(email, name); } catch (err) { console.error('Confirmation email error: ' + err); }
+    }
+    return out_('ok');
+  } catch (err) { return out_('error: ' + err); }
+  finally { try { lock.releaseLock(); } catch (_) {} }
+}
+
+function doGet(e) {
+  if (e && e.parameter && e.parameter.action === 'recent') return json_(recentActivity_());
+  return out_('Aarambh Meta Ads lead endpoint is live');
+}
+function json_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }
+const POPUP_DAYS = 7;
+const POPUP_MAX_ITEMS = 15;
+const HIDE_COLUMN_HEADER = 'hide_popup';
+function recentActivity_(debug) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  if (!sh || sh.getLastRow() < 2) return { items: [] };
+  const lastCol = sh.getLastColumn();
+  const head = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h).trim());
+  const idx = {};
+  head.forEach((h, i) => { if (h && idx[h] === undefined) idx[h] = i; });
+  const hideIdx = head.findIndex(h => h.toLowerCase() === HIDE_COLUMN_HEADER);
+  const startRow = Math.max(2, sh.getLastRow() - 299);
+  const rows = sh.getRange(startRow, 1, sh.getLastRow() - startRow + 1, lastCol).getValues();
+  const now = Date.now(), cutoff = now - POPUP_DAYS * 24 * 3600 * 1000, items = [], why = [];
+  rows.forEach((r, n) => {
+    const skip = reason => { if (debug) why.push('row ' + (startRow + n) + ': skipped, ' + reason); };
+    const val = i => r[i] instanceof Date ? r[i].toISOString() : String(r[i] == null ? '' : r[i]).trim();
+    const get = h => idx[h] === undefined ? '' : val(idx[h]);
+    if (get('lead_stage') === 'Partial') return skip('form not finished (Partial)');
+    if (/test/i.test(get('full_name')) || get('utm_source') === 'test' || /example\.com/i.test(get('page_url'))) return skip('looks like a test lead');
+    if (hideIdx >= 0 && val(hideIdx)) return skip('hide_popup is filled');
+    const type = get('business_type'), parts = get('business_name_city').split(',');
+    let city = parts.length > 1 ? parts[parts.length - 1].trim() : '';
+    if (!type || !/^[\p{L} .'-]{2,28}$/u.test(city)) return skip('no usable city in Business name and city');
+    city = city.replace(/\b\p{L}/gu, c => c.toUpperCase());
+    let ts = Date.parse(get('submitted_at'));
+    if (isNaN(ts)) ts = Date.parse(get('timestamp').replace(' ', 'T') + '+05:30');
+    if (isNaN(ts)) return skip('no valid date');
+    if (ts < cutoff) return skip('older than ' + POPUP_DAYS + ' days');
+    if (ts > now + 5 * 60 * 1000) return skip('date is in the future');
+    if (debug) why.push('row ' + (startRow + n) + ': OK -> ' + type + ', ' + city + ', ' + Math.round((now - ts) / 60000) + ' min ago');
+    items.push({ type: type, city: city, ts: ts });
+  });
+  items.sort((a, b) => b.ts - a.ts);
+  const result = { items: items.slice(0, POPUP_MAX_ITEMS) };
+  if (debug) result.why = why;
+  return result;
+}
+function debugRecent() {
+  const res = recentActivity_(true);
+  console.log(res.why.join('\n') || 'No rows found in the sheet');
+  console.log('Usable for the pop-up: ' + res.items.length + ' (the website needs at least 3)');
+}
+function priority_(b) {
+  b = String(b || '');
+  if (/under/i.test(b)) return 'Low';
+  if (/over/i.test(b)) return 'High';
+  const n = Number((b.match(/[\d,]+/) || [''])[0].replace(/,/g, ''));
+  return !n ? '' : n >= 30000 ? 'High' : n >= 15000 ? 'Medium' : 'Low';
+}
+function score_(d, priority) {
+  return ((priority === 'Medium' || priority === 'High') && /^(this week|this month)$/i.test(str_(d.start_timing, 40)) &&
+    /^(yes|together with a partner)$/i.test(str_(d.decision_maker, 60))) ? 'Hot' : 'Cold';
+}
+function notifyOwners_(subject, body) { if (NOTIFY_EMAILS.length) MailApp.sendEmail(NOTIFY_EMAILS.join(','), subject, body); }
+function sendConfirmationEmail_(to, name) {
+  const first = String(name || '').trim().split(/\s+/)[0] || 'there';
+  MailApp.sendEmail({ to: to, subject: 'We have your details, ' + first + ' | Aarambh Agency',
+    body: 'Hi ' + first + ',\n\nThank you for your enquiry. Our team will review your business and call you on WhatsApp ' +
+      RESPONSE_TIME_TEXT + ' with 3 ideas to get you more customers.\n\nIf you would like to talk sooner, message us on WhatsApp: ' +
+      WHATSAPP_LINK + '\n\nAarambh Agency\nAhmedabad, India',
+    name: 'Aarambh Agency', replyTo: NOTIFY_EMAIL || undefined });
+}
+function cleanEmail_(v) {
+  const e = String(v == null ? '' : v).trim().toLowerCase().slice(0, 100);
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) ? e : '';
+}
+function str_(v, max) { return String(v == null ? '' : v).trim().slice(0, max); }
+function out_(msg) { return ContentService.createTextOutput(msg); }
+function getSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
+  if (sh.getLastRow() === 0) sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+  return sh;
+}
+function findRowByLeadId_(sh, cols, leadId) {
+  if (!leadId || !cols['lead_id'] || sh.getLastRow() < 2) return 0;
+  const ids = sh.getRange(2, cols['lead_id'], sh.getLastRow() - 1, 1).getValues();
+  for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]).trim() === leadId) return i + 2;
+  return 0;
+}
+function updateRow_(sh, cols, rowNum, row, isPartial) {
+  const range = sh.getRange(rowNum, 1, 1, sh.getLastColumn()), cur = range.getValues()[0];
+  if (isPartial && cols['lead_stage'] && String(cur[cols['lead_stage'] - 1]).trim() === 'Complete') return;
+  const keep = { timestamp: 1, lead_id: 1, qualified_sent_at: 1, meta_lead_sent_at: 1 };
+  HEADERS.forEach(h => { if (!keep[h] && cols[h] && row[h] !== '' && row[h] != null) cur[cols[h] - 1] = row[h]; });
+  range.setNumberFormat('@'); range.setValues([cur]);
+}
+function ensureHeaders_(sh) {
+  let lastCol = Math.max(sh.getLastColumn(), 1);
+  const head = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h).trim()), map = {};
+  head.forEach((h, i) => { if (h && !map[h]) map[h] = i + 1; });
+  HEADERS.forEach(h => { if (!map[h]) { lastCol++; sh.getRange(1, lastCol).setValue(h).setFontWeight('bold'); map[h] = lastCol; } });
+  return map;
+}
+function findLeadCol_(sh) {
+  const head = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0];
+  for (let i = 0; i < head.length; i++) if (String(head[i]).trim().toLowerCase() === LEAD_COLUMN_HEADER.toLowerCase()) return i + 1;
+  return 0;
+}
+function ensureLeadColumn_(sh) {
+  let col = findLeadCol_(sh);
+  if (!col) { col = sh.getLastColumn() + 1; sh.getRange(1, col).setValue(LEAD_COLUMN_HEADER); }
+  const range = sh.getRange(2, col, Math.max(sh.getMaxRows() - 1, 1), 1), vals = range.getValues();
+  let changed = false;
+  vals.forEach(r => {
+    const v = String(r[0]).trim().toLowerCase();
+    if (v === 'qualified lead' && r[0] !== QUALIFIED_EVENT_NAME) { r[0] = QUALIFIED_EVENT_NAME; changed = true; }
+    else if (v === 'not qualified lead' && r[0] !== NOT_QUALIFIED_LABEL) { r[0] = NOT_QUALIFIED_LABEL; changed = true; }
+  });
+  range.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList([QUALIFIED_EVENT_NAME, NOT_QUALIFIED_LABEL], true).setAllowInvalid(false).build());
+  if (changed) range.setValues(vals);
+}
+function sha256_(v) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(v), Utilities.Charset.UTF_8);
+  return bytes.map(b => ('0' + (b & 0xFF).toString(16)).slice(-2)).join('');
+}
+function sendCapi_(d, priority, score, stage) {
+  if (!isMetaAdLead_(d)) return false;
+  const props = PropertiesService.getScriptProperties(), token = props.getProperty('CAPI_TOKEN'), pixelId = props.getProperty('PIXEL_ID');
+  if (!token || !pixelId || !d.event_id) return false;
+  const phone = String(d.whatsapp_number || '').replace(/\D/g, ''), parts = String(d.full_name || '').trim().toLowerCase().split(/\s+/);
+  const user = { country: [sha256_('in')] };
+  if (phone) user.ph = [sha256_(phone)];
+  if (parts[0]) user.fn = [sha256_(parts[0])];
+  if (parts.length > 1) user.ln = [sha256_(parts[parts.length - 1])];
+  const em = cleanEmail_(d.email); if (em) user.em = [sha256_(em)];
+  if (d.fbp) user.fbp = String(d.fbp);
+  if (d.fbc) user.fbc = String(d.fbc);
+  if (d.user_agent) user.client_user_agent = String(d.user_agent);
+  if (d.client_ip) user.client_ip_address = String(d.client_ip);
+  if (d.external_id) user.external_id = [sha256_(String(d.external_id))];
+  const body = { data: [{ event_name: 'Lead', event_time: Math.floor(Date.now() / 1000), event_id: String(d.event_id),
+    event_source_url: String(d.page_url || ''), action_source: 'website', user_data: user,
+    custom_data: { service: SERVICE_NAME, business_type: d.business_type || '', lead_priority: priority || '', lead_score: score || '', lead_stage: stage || '' } }] };
+  const testCode = props.getProperty('CAPI_TEST_CODE'); if (testCode) body.test_event_code = testCode;
+  const res = UrlFetchApp.fetch('https://graph.facebook.com/' + CAPI_VERSION + '/' + pixelId + '/events?access_token=' + encodeURIComponent(token),
+    { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
+  console.log('CAPI response: ' + res.getResponseCode() + ' ' + res.getContentText());
+  return res.getResponseCode() === 200;
+}
+function isQualified_(status) { return String(status || '').trim().toLowerCase() === QUALIFIED_EVENT_NAME.toLowerCase(); }
+function onSheetEdit(e) {
+  try {
+    if (!e || !e.range) return;
+    const sh = e.range.getSheet(); if (sh.getName() !== SHEET_NAME) return;
+    const leadCol = findLeadCol_(sh); if (!leadCol) return;
+    const r = e.range; if (leadCol < r.getColumn() || leadCol > r.getLastColumn()) return;
+    const cols = ensureHeaders_(sh);
+    for (let row = r.getRow(); row <= r.getLastRow(); row++) {
+      if (row < 2) continue;
+      try { processQualifiedRow_(sh, row, cols, leadCol); } catch (err) { console.error('Qualified row ' + row + ': ' + err); }
+    }
+  } catch (err) { console.error('onSheetEdit error: ' + err); }
+}
+function processQualifiedRow_(sh, row, cols, leadCol) {
+  const vals = sh.getRange(row, 1, 1, sh.getLastColumn()).getValues()[0];
+  const get = h => cols[h] ? String(vals[cols[h] - 1] == null ? '' : vals[cols[h] - 1]).trim() : '';
+  if (!isQualified_(vals[leadCol - 1]) || get('qualified_sent_at') || !get('whatsapp_number')) return;
+  const ok = sendQualifiedCapi_({ full_name: get('full_name'), whatsapp_number: get('whatsapp_number'), email: get('email'),
+    fbp: get('fbp'), fbc: get('fbc'), external_id: get('external_id'), user_agent: get('user_agent'),
+    page_url: get('page_url'), business_type: get('business_type'), lead_priority: get('lead_priority'), auto_score: get('auto_score'),
+    utm_source: get('utm_source'), utm_medium: get('utm_medium') });
+  if (ok) sh.getRange(row, cols['qualified_sent_at']).setNumberFormat('@').setValue(Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss'));
+}
+function sendQualifiedCapi_(d) {
+  if (!isMetaAdLead_(d)) return false;
+  const props = PropertiesService.getScriptProperties(), token = props.getProperty('CAPI_TOKEN'), pixelId = props.getProperty('PIXEL_ID');
+  if (!token || !pixelId) { console.error('Qualified: CAPI_TOKEN / PIXEL_ID missing'); return false; }
+  const phone = String(d.whatsapp_number || '').replace(/\D/g, ''), parts = String(d.full_name || '').trim().toLowerCase().split(/\s+/);
+  const user = { country: [sha256_('in')] };
+  if (phone) user.ph = [sha256_(phone)];
+  if (parts[0]) user.fn = [sha256_(parts[0])];
+  if (parts.length > 1) user.ln = [sha256_(parts[parts.length - 1])];
+  const em = cleanEmail_(d.email); if (em) user.em = [sha256_(em)];
+  if (d.fbp) user.fbp = String(d.fbp);
+  if (d.fbc) user.fbc = String(d.fbc);
+  if (d.external_id) user.external_id = [sha256_(String(d.external_id))];
+  if (d.user_agent) user.client_user_agent = String(d.user_agent);
+  const hasUa = !!d.user_agent;
+  const event = { event_name: QUALIFIED_EVENT_NAME, event_time: Math.floor(Date.now() / 1000),
+    event_id: 'qualified_' + sha256_(phone).slice(0, 24), action_source: hasUa ? 'website' : 'other', user_data: user,
+    custom_data: { service: SERVICE_NAME, business_type: d.business_type || '', lead_priority: d.lead_priority || '', lead_score: d.auto_score || '', lead_status: 'qualified' } };
+  if (hasUa) event.event_source_url = d.page_url || SITE_URL;
+  const body = { data: [event] };
+  const testCode = props.getProperty('CAPI_TEST_CODE'); if (testCode) body.test_event_code = testCode;
+  const res = UrlFetchApp.fetch('https://graph.facebook.com/' + CAPI_VERSION + '/' + pixelId + '/events?access_token=' + encodeURIComponent(token),
+    { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
+  const code = res.getResponseCode(); console.log('Qualified CAPI response: ' + code + ' ' + res.getContentText());
+  return code === 200;
+}
+function createQualifiedTrigger() {
+  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'onSheetEdit') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('onSheetEdit').forSpreadsheet(SpreadsheetApp.getActiveSpreadsheet()).onEdit().create();
+  console.log('Trigger created for onSheetEdit');
+}
+function testCapi() {
+  if (!PropertiesService.getScriptProperties().getProperty('CAPI_TEST_CODE')) throw new Error('Set CAPI_TEST_CODE before running the test to avoid a live test lead.');
+  sendCapi_({ event_id: 'test_' + Date.now(), full_name: 'Test Lead', whatsapp_number: '+919876543210',
+    utm_source: 'MetaAds', utm_medium: 'MetaAds', page_url: 'https://example.com', business_type: 'Real estate' }, 'Medium', 'Hot', 'Complete');
+}
+function setupSheet() {
+  const sh = getSheet_(), cols = ensureHeaders_(sh); ensureLeadColumn_(sh);
+  const lastCol = sh.getLastColumn();
+  sh.getRange(1, 1, 1, lastCol).setFontWeight('bold').setBackground('#0B1F3A').setFontColor('#FFFFFF');
+  sh.setFrozenRows(1);
+  HEADERS.forEach(h => sh.getRange(2, cols[h], Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('@'));
+  sh.setColumnWidths(1, lastCol, 150);
+}
+function testRow() {
+  doPost({ postData: { contents: JSON.stringify({ full_name: 'Test Lead', whatsapp_number: '+919876543210',
+    email: NOTIFY_EMAIL, business_type: 'Real estate', business_name_city: 'Test Realty, Ahmedabad',
+    ads_situation: 'Yes, but results are poor', main_goal: 'More enquiries on WhatsApp or calls',
+    ad_budget: '₹15,000–30,000', start_timing: 'This week', decision_maker: 'Yes', form_location: 'main',
+    utm_source: 'test', page_url: 'https://example.com', submitted_at: new Date().toISOString() }) } });
+}
+function testPartialFlow() {
+  const id = 'pl_test_' + Date.now();
+  doPost({ postData: { contents: JSON.stringify({ lead_stage: 'partial', lead_id: id, full_name: 'Partial Test',
+    whatsapp_number: '+919876543210', form_location: 'top', page_url: 'https://example.com', utm_source: 'direct' }) } });
+  Utilities.sleep(1500);
+  doPost({ postData: { contents: JSON.stringify({ lead_stage: 'complete', lead_id: id, full_name: 'Partial Test',
+    whatsapp_number: '+919876543210', email: NOTIFY_EMAIL, business_type: 'Real estate', business_name_city: 'Test Realty, Ahmedabad',
+    ads_situation: 'Never tried', main_goal: 'More bookings or appointments', ad_budget: '₹15,000–30,000', start_timing: 'This week',
+    decision_maker: 'Yes', form_location: 'top', page_url: 'https://example.com', submitted_at: new Date().toISOString() }) } });
+}
+
+// Attribution helper shared in behavior with the website. Campaign names are unrestricted.
+function isMetaAdLead_(data) {
+  data = data || {};
+  // An explicit opt-out wins over a URL or UTM label.
+  function denied(value) { return value === false || /^(false|0|no)$/i.test(String(value)); }
+  if (denied(data.send_meta_events) || denied(data.is_meta_ad_lead)) return false;
+  function normalize(value) { return String(value == null ? '' : value).trim().toLowerCase().replace(/[\s-]+/g, '_'); }
+  function urlValue(key) {
+    var match = String(data.page_url || '').split('#')[0].match(new RegExp('[?&]' + key + '=([^&#]*)'));
+    try { return match ? decodeURIComponent(match[1].replace(/\+/g, ' ')) : ''; } catch (_) { return ''; }
+  }
+  var source = normalize(data.utm_source == null ? urlValue('utm_source') : data.utm_source);
+  var medium = normalize(data.utm_medium == null ? urlValue('utm_medium') : data.utm_medium);
+  var sources = ['metaads', 'meta_ads', 'meta', 'facebook', 'fb', 'instagram', 'ig', 'messenger', 'msg', 'an', 'audience_network'];
+  var media = ['metaads', 'meta_ads', 'paid', 'paid_social', 'paidsocial', 'cpc', 'ppc', 'social_paid', 'social_ads', 'paid_ads', 'ads'];
+  return sources.indexOf(source) >= 0 && media.indexOf(medium) >= 0;
+}

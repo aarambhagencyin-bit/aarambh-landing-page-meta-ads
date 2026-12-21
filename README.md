@@ -14,9 +14,19 @@ The deployed Google Sheets integration continues to use the existing server-side
 
 Routing precedence is explicit CRM upsert, then the existing Apps Script connection, then the separate CRM create/update routes. No endpoint, token or Google Sheet identifier is shipped in browser assets.
 
+## Count only Meta ad leads
+
+The supplied ad URL uses `utm_source=MetaAds&utm_medium=MetaAds`. Those labels are case-insensitive; `utm_campaign` can be any name. Standard Meta/Facebook/Instagram sources paired with a paid medium (`paid_social`, `paid`, `cpc`, etc.) are supported too. Plain URLs, Google campaigns, organic social links and `fbclid` alone do not qualify. The current URL is used; prior session UTMs or old Meta cookies do not qualify a new plain visit.
+
+Meta Pixel loads only for qualifying visits. The form sends one browser Lead at contact capture only for these visits. The thank-you PageView requires the current paid submission context. Every lead still submits both revisions to the configured Sheets/CRM route. Non-ad records carry `is_meta_ad_lead: false`, `send_meta_events: false`, and empty/null Meta event IDs. The relay recomputes eligibility rather than trusting the flags. Cached older forms are filtered too.
+
+**Apps Script rollout is required:** The supplied script can also send server Lead events and qualified events from the sheet dropdown. The complete updated replacement is [Code.gs](integrations/google-apps-script/Code.gs). Replace the existing project's Code.gs with that file, retain existing Script Properties/triggers, then update the **existing** web app deployment to a new version. Keep the same deployment URL and `APPS_SCRIPT_URL`. Both CAPI sending functions now check attribution; direct leads still save, update, deduplicate and send owner notifications normally. Older rows lacking Meta ad UTMs are conservatively excluded from new qualified events. The provided test helpers require a Meta test-event code before sending a test CAPI request.
+
+These checks control emitted events; UTMs are labels, not proof that a click was purchased. Existing Meta reports/events are not retroactively removed.
+
 ## Lead form
 
-**Step 1** requires a full name and a 10-digit Indian mobile number. Continuing creates a `lead_session_id` and `step1_lead_event_id`, fires one browser Meta Pixel `Lead` event, and sends revision 1 with `status: "partial"` to `/api/lead`. The server route forwards it through the configured Apps Script or CRM connection immediately.
+**Step 1** requires a full name and a 10-digit Indian mobile number. Continuing creates a `lead_session_id` and `step1_lead_event_id`, fires one browser Meta Pixel `Lead` event only for an eligible Meta ad visit, and sends revision 1 with `status: "partial"` to `/api/lead`. The server route forwards it through the configured Apps Script or CRM connection immediately.
 
 The progress bar starts at 0% and counts seven valid details, shows answered and remaining counts, and stays visible within the form while scrolling. Opening step 2 does not falsely imply 100% completion. Completion messaging explains the benefit of preparing specific advice; optional answers remain optional.
 
