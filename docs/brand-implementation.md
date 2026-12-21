@@ -9,7 +9,7 @@ Sources: **Aarambh brand kit.pdf** (24 pages) and **Aarambh-Web-Kit.zip**, suppl
 | 1–3 | Crafted, editorial presentation; original vector logos supplied by the Web Kit, with no font recreation. |
 | 4–5 | Original ink navbar/full logos and light footer logos retain its proportions, saffron drop, flourish, and clear space equal to the drop height. Full logo minimum: 120 CSS pixels. Smaller uses require the original आ mark. |
 | 6 | Parchment `#EAD5B3`, ink `#1E1A16`, saffron `#E2621B`, Neel `#24476B`, gold `#C9973A`, Sindoor `#B8321C`. Saffron is restricted to actions and small accents; gold is decorative rather than small text. |
-| 7 | Cormorant Garamond headings, Cinzel labels, Inter body and controls. Amita is reserved by a CSS token for future Hindi headlines; no unused font download or typed logo substitution. |
+| 7 | Original typography uses Cormorant Garamond headings, Cinzel labels, and Inter body/controls. The owner subsequently requested greater funnel readability: landing-page headings and labels now use Inter, with Cormorant retained for the brand tagline. Thank-you/privacy retain their original display typography. Amita remains reserved for Hindi; no typed logo substitution. |
 | 8 | Exact tagline in the hero and all three page footers, contained as a complete phrase in each placement. |
 | 9–12 | Paper texture and fine gold rules translate the document examples into web styling. No stationery or invoice changes. |
 | 13–14 | Light header, ink footer, Neel hero, saffron actions. Owner selected the existing ads headline and visible two-step form instead of the PDF's tagline-only hero. |
@@ -19,6 +19,12 @@ Sources: **Aarambh brand kit.pdf** (24 pages) and **Aarambh-Web-Kit.zip**, suppl
 The Web Kit defines warm white `#FBF6EE` and muted ink `#5A4630`; these replace the earlier provisional values. The light surface, controls, notifications, sticky CTA, tabs, pricing, dialogs, privacy page and confirmation states share the brand tokens in `style.css`. The four supplied WebP paper textures replace the temporary grain. Neel texture is used for the hero and system panel, ink for footers, and light/parchment textures for the corresponding sections. Source assets are used without recoloring or rasterizing the vector logos.
 
 The owner selected white text for landing-page primary CTAs. Their deeper saffron interface shade `#C45119` and hover/focus shade `#B84916` keep white labels readable, including compact header buttons. The original `#E2621B` saffron remains exact in logos and the brand palette. Neel and warm white style secondary WhatsApp actions; the recognizable WhatsApp icon remains.
+
+## Funnel readability and CTA clarity
+
+The landing header scrolls normally with the page, measuring 69px on phones and 73px on desktop while keeping the original 120px logo. The anchor offset reserves only a 12px gap when the header does not overlay content. Inter makes headings, labels and the mobile countdown easier to scan. Selective parchment highlights emphasize the free review, buying intent, outcomes and existing offer details.
+
+The form has one introduction per step, a compact progress bar, 24px between field groups, 8px between labels and inputs, and a quiet trust footer. Step two uses native dropdowns for category, challenge and timing, with the same answer values, scoring and payloads. Its optional status and Skip & Finish action remain visible. Consent stays directly below Continue. CTA labels and fixed-size arrow icons occupy separate flex items, so an icon cannot wrap onto its own line. The hero CTA is also visible on desktop. Primary actions receive two short halo pulses on entering view, totaling 2.3 seconds; reduced motion disables them, including live preference changes.
 
 ## Integrated original assets
 
@@ -62,7 +68,7 @@ Review covers 360, 390, 768 and 1440px layouts across all three pages, wheel smo
 
 ## Form completion and existing connection
 
-The form shows the percentage and number of valid details answered out of seven, plus how many remain. The sticky progress strip distinguishes answer completeness from successful delivery. Encouragement explains how details improve the free review, without invented scarcity or removing Skip & Finish. The existing Apps Script connection is retained through `APPS_SCRIPT_URL`, including its flat payload and acknowledgement format, with cached old forms supported. This compatibility is covered with mocked upstream tests; no real lead was added to Google Sheets during testing.
+The form shows the percentage of valid details answered out of seven. Step two adds the answered/remaining count. The progress bar stays in normal flow and distinguishes answer completeness from successful delivery. Encouragement explains how details improve the free review, without adding scarcity or removing Skip & Finish. The existing Apps Script connection is retained through `APPS_SCRIPT_URL`, including its flat payload and acknowledgement format, with cached old forms supported. This compatibility is covered with mocked upstream tests; no real lead was added to Google Sheets during testing.
 
 ## Paid-visit tracking
 

@@ -830,6 +830,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if ($("portfolio-link")) $("portfolio-link").href = PORTFOLIO_URL;
 
   initViewAnimations();
+  initCtaAttention();
 });
 
 // Progressive enhancement: content is visible until an observer is ready.
@@ -874,5 +875,39 @@ function initViewAnimations() {
     if (!matches) return;
     observer.disconnect();
     elements.forEach((element) => element.classList.add("is-visible", "reveal-immediate"));
+  });
+}
+
+// A short, once-per-button emphasis keeps the primary action easy to spot.
+// Newly mounted form buttons use the same behavior as the static page CTAs.
+function initCtaAttention() {
+  const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (preference.matches || !('IntersectionObserver' in window)) return;
+  const registered = new WeakSet();
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(({ target, isIntersecting }) => {
+      if (!isIntersecting) return;
+      if (!preference.matches) target.classList.add('cta-attention');
+      observer.unobserve(target);
+    });
+  }, { threshold: 0.75 });
+  const register = (button) => {
+    if (!button || registered.has(button) || preference.matches) return;
+    registered.add(button);
+    observer.observe(button);
+  };
+  document.querySelectorAll('#hero-cta-btn, #sticky-audit-btn, .pricing-btn').forEach(register);
+  const mounts = [];
+  document.querySelectorAll('[data-lead-capture-root]').forEach((root) => {
+    register(root.querySelector('.btn-submit'));
+    const mount = new MutationObserver(() => register(root.querySelector('.btn-submit')));
+    mount.observe(root, { childList: true, subtree: true });
+    mounts.push(mount);
+  });
+  preference.addEventListener('change', ({ matches }) => {
+    if (!matches) return;
+    observer.disconnect();
+    mounts.forEach((mount) => mount.disconnect());
+    document.querySelectorAll('.cta-attention').forEach((button) => button.classList.remove('cta-attention'));
   });
 }

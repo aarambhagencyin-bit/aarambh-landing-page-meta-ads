@@ -558,7 +558,7 @@ h3, h4, h5 {
 
 @media (min-width: 901px) {
   .hero-mobile-cta {
-    display: none;
+    display: inline-flex;
   }
 }
 
@@ -4157,14 +4157,56 @@ body,
 /* White CTA labels use a deeper saffron for readable contrast, including
    the compact header and sticky mobile buttons. Original artwork stays exact. */
 .landing-page {
+  /* Keep the brand display face for its tagline; funnel text uses Inter. */
+  --font-heading: var(--font-body);
+  --font-label: var(--font-body);
   --cta-background: #C45119;
   --cta-hover: #B84916;
   --cta-text: #FFFFFF;
 }
+.landing-page .site-header { position: relative; }
+.landing-page .site-header .header-container { min-height: 72px; padding-block: 6px; gap: 12px; }
+.landing-page .site-header .brand-logo { padding: 0; }
+.landing-page .brand-tagline { font-family: "Cormorant Garamond", Georgia, serif; }
+/* A few offer/outcome phrases get a readable parchment highlight. It wraps
+   with the phrase on small screens instead of forcing an oversized line. */
+.landing-page .marketing-highlight,
+.landing-page .hl-blue {
+  color: var(--ink);
+  background: var(--parchment);
+  padding: 0.04em 0.16em;
+  border-radius: 3px;
+  font-weight: 700;
+  text-decoration: none;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.landing-page .hero-call-note strong { color: var(--warm-white); }
+.landing-page .hero-section .hero-title { font-size: clamp(32px, 4vw, 52px); font-weight: 700; line-height: 1.14; }
+.landing-page .hero-section .hero-title .hl-negative { font-style: normal; }
+.landing-page .section-title,
+.landing-page .editorial-title,
+.landing-page .client-proof-header h2 { font-size: clamp(28px, 3.2vw, 40px); font-weight: 700; line-height: 1.22; }
+.landing-page .service-title,
+.landing-page .system-card-title,
+.landing-page .fit-card-title,
+.landing-page .risk-card-title { font-size: 21px; font-weight: 700; line-height: 1.35; }
+.landing-page .section-kicker,
+.landing-page .editorial-kicker,
+.landing-page .hero-kicker { font-size: 12px; letter-spacing: 0.08em; }
+.landing-page .btn { max-width: 100%; min-width: 0; white-space: normal; }
+.btn-label { min-width: 0; }
+.btn-icon,
+.btn > svg,
+.btn > img { flex: 0 0 auto; }
+.btn-icon { width: 18px; height: 18px; }
+.landing-page .btn .btn-icon { transition: transform 180ms ease; }
+.landing-page .btn:hover .btn-icon { transform: translateX(3px); }
 .landing-page .btn.btn-cta,
 .landing-page .btn-panel-cta {
   background: var(--cta-background);
   color: var(--cta-text);
+  box-shadow: 0 4px 12px rgba(122, 48, 12, 0.16);
 }
 .landing-page .btn.btn-cta:hover,
 .landing-page .btn.btn-cta:active,
@@ -4175,6 +4217,26 @@ body,
   background: var(--cta-hover);
   color: var(--cta-text);
   border-color: var(--cta-hover);
+}
+.landing-page .btn-cta:focus-visible,
+.landing-page .btn-panel-cta:focus-visible { outline: 3px solid var(--neel); outline-offset: 4px; }
+.landing-page .hero-section > .container > .hero-content .btn-cta:focus-visible { outline-color: var(--warm-white); }
+/* Two short halo pulses draw attention without moving the tap target. */
+.landing-page .cta-attention:not(:disabled) { animation: cta-attention 1.15s ease-out 2; }
+@keyframes cta-attention {
+  0%, 100% { box-shadow: 0 4px 12px rgba(122, 48, 12, 0.16), 0 0 0 0 rgba(226, 98, 27, 0); }
+  35% { box-shadow: 0 4px 12px rgba(122, 48, 12, 0.16), 0 0 0 5px rgba(226, 98, 27, 0.3); }
+  80% { box-shadow: 0 4px 12px rgba(122, 48, 12, 0.16), 0 0 0 11px rgba(226, 98, 27, 0); }
+}
+@media (max-width: 480px) {
+  .landing-page .site-header .header-container { min-height: 68px; padding: 4px 16px; }
+  .landing-page .header-cta { padding-inline: 14px; font-size: 13px; }
+  .landing-page .btn:not(.header-cta) { padding-inline: 18px; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-page .cta-attention:not(:disabled) { animation: none; }
+  .landing-page .btn .btn-icon { transition: none; }
+  .landing-page .btn:hover .btn-icon { transform: none; }
 }
 .btn-wa,
 .ty-wa-btn { background: var(--neel); color: var(--warm-white); }
@@ -4193,28 +4255,23 @@ body,
 .field-note a { text-underline-offset: 3px; }
 .progress-bar { background: var(--neel); }
 .lead-capture-root .form-progress-wrap {
-  position: sticky;
-  top: var(--header-offset);
-  z-index: 3;
-  padding-block: 12px;
-  background: var(--warm-white);
-  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 24px;
 }
-.lead-capture-root .progress-track { height: 8px; border-radius: 999px; }
+.lead-capture-root .progress-track { height: 6px; border-radius: 999px; }
 .form-progress-percent { color: var(--neel); }
 .form-progress-summary { margin-top: 8px; font-size: 12px; line-height: 1.5; color: var(--muted); }
-.form-completion-note {
-  margin-bottom: 22px;
-  padding: 16px;
-  background: var(--ink-tint);
-  border-left: 3px solid var(--neel);
-  border-radius: var(--radius-sm);
-  color: var(--ink);
-  font-size: 14px;
-  line-height: 1.5;
-}
-.form-completion-note strong { display: block; margin-bottom: 8px; color: var(--neel); }
-.form-completion-optional { margin-top: 8px; font-size: 12px; color: var(--muted); }
+.landing-page .form-wrapper { padding: clamp(20px, 3vw, 30px); border-radius: 20px; }
+.landing-page .form-header { text-align: left; margin-bottom: 20px; }
+.landing-page .form-title { font-size: clamp(22px, 2.2vw, 27px); font-weight: 700; line-height: 1.25; margin-bottom: 8px; }
+.landing-page .form-subtitle { font-size: 14px; line-height: 1.55; color: var(--muted); }
+.landing-page .input-group { margin-bottom: 24px; }
+.landing-page .step-field-label { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.landing-page .form-input { min-height: 52px; }
+.landing-page .btn-submit { min-height: 54px; }
+.landing-page .btn-submit:disabled { opacity: 0.65; cursor: wait; }
+.landing-page .form-consent { margin: 12px 0 0; font-size: 13px; line-height: 1.5; opacity: 1; color: var(--muted); }
+.landing-page .form-trust-badge { justify-content: center; background: transparent; border: 0; border-radius: 0; padding: 14px 0 0; margin-top: 18px; border-top: 1px solid var(--border-subtle); font-size: 13px; }
+.landing-page .form-trust-badge-icon { flex-basis: 20px; width: 20px; height: 20px; font-size: 12px; }
 .site-footer,
 .ty-footer { background-color: var(--ink); color: var(--parchment); border-top: 1px solid var(--gold); }
 .footer-social-link { background: transparent; border-color: var(--gold); color: var(--parchment); }
@@ -4222,6 +4279,8 @@ body,
 .footer-contact-link { overflow-wrap: anywhere; }
 .sticky-bottom-bar { background: var(--warm-white); }
 .sticky-live-dot { background: var(--neel); }
+.landing-page .sticky-urgency { font-family: var(--font-body); font-weight: 600; font-size: 14px; line-height: 1.4; border: 0; background: transparent; padding-block: 2px; }
+.landing-page .sticky-countdown { font-family: var(--font-body); font-size: 16px; font-weight: 700; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .tick { animation-iteration-count: 1; animation-fill-mode: forwards; }
 .success-icon::before { display: none; }
 .success-icon { background: var(--neel); }

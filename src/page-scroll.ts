@@ -10,7 +10,8 @@ let scroller: Lenis | undefined;
 let navigation = 0;
 
 function headerOffset() {
-  return (header?.getBoundingClientRect().height ?? 0) + 12;
+  const overlaysContent = header && /^(sticky|fixed)$/.test(getComputedStyle(header).position);
+  return (overlaysContent ? header.getBoundingClientRect().height : 0) + 12;
 }
 
 function updateOffset() {
@@ -63,7 +64,7 @@ function scrollToTarget(target: HTMLElement, complete?: () => void) {
   const id = ++navigation;
   const done = () => { if (navigation === id) complete?.(); };
   // Pass a numeric position: Lenis also reads CSS scroll-padding/margin for
-  // element targets, which would count the sticky-header clearance twice.
+  // element targets, which would count the navigation clearance twice.
   const top = Math.max(0, Math.min(
     target.getBoundingClientRect().top + window.scrollY - headerOffset(),
     document.documentElement.scrollHeight - window.innerHeight

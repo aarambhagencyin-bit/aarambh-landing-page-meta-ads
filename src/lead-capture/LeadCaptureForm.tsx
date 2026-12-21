@@ -42,17 +42,15 @@ function normaliseInstagram(value: string): string | null {
 }
 
 function Spinner() {
-  return <span aria-hidden="true" className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />;
+  return <span aria-hidden="true" className="inline-block h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white border-t-transparent" />;
 }
 
-function OptionCard({ value, selected, onClick }: {
-  value: string; selected: boolean; onClick: () => void;
-}) {
+function ButtonArrow() {
   return (
-    <button type="button" className={`btn-option ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={onClick}>
-      <span className="opt-label">{value}</span>
-      <span aria-hidden="true" className="ml-3 text-lg">{selected ? '✓' : '○'}</span>
-    </button>
+    <svg className="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 12h14m-6-6 6 6-6 6" />
+    </svg>
   );
 }
 
@@ -191,11 +189,13 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
 
   return (
     <div className="lead-capture-root" data-form-location={location}>
-      <div className="form-header text-center">
-        <h2 ref={heading} tabIndex={-1} id={`${location}-form-heading`} className="form-title">{step === 1 ? "Let's get you more customers" : 'Make your free review count'}</h2>
+      <div className="form-header">
+        <h2 ref={heading} tabIndex={-1} id={`${location}-form-heading`} className="form-title">{step === 1
+          ? <>Book your <mark className="marketing-highlight">free ads review</mark></>
+          : 'Make your free call more useful'}</h2>
         <p className="form-subtitle">{step === 1
-          ? 'Share your name and WhatsApp number. We will call you within 1 working day.'
-          : 'A few more answers help us prepare advice for your business, before we call.'}</p>
+          ? 'A free 30-minute call. We’ll contact you within 1 working day.'
+          : 'Help us prepare advice for your business. All details below are optional.'}</p>
       </div>
 
       <div className="form-progress-wrap">
@@ -208,19 +208,10 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
           aria-valuetext={`${progress.completed} of ${progress.total} details answered; ${progress.remaining} remaining. Optional details may be skipped.`}>
           <div className="progress-bar" style={{ width: `${progress.percent}%` }} />
         </div>
-        <p className="form-progress-summary" aria-live="polite" aria-atomic="true">
-          {progress.completed} of {progress.total} details answered
-          <span aria-hidden="true"> · </span>
-          {progress.remaining ? `${progress.remaining} left` : 'Ready to send'}
-        </p>
+        {step === 2 && <p className="form-progress-summary" aria-live="polite" aria-atomic="true">
+          {progress.remaining ? `${progress.completed} of ${progress.total} answered · ${progress.remaining} left` : 'Ready to send'}
+        </p>}
       </div>
-
-      {step === 2 && <aside className="form-completion-note">
-        <strong>Don't miss the chance to get specific advice.</strong>
-        <p>Your business, biggest challenge and start timeline help us focus the free call on what matters to you.
-          Add your website or Instagram so we can see your current marketing, too.</p>
-        <p className="form-completion-optional">These details are optional. Share what you know—you can still finish without all 7.</p>
-      </aside>}
 
       {step === 1 ? (
         <form className="multi-step-form" onSubmit={startLead} noValidate>
@@ -230,8 +221,6 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
               <input id={`${location}-fax`} name="company_fax_hp" type="text" autoComplete="off"
                 tabIndex={-1} value={botField} onChange={(event) => setBotField(event.target.value)} />
             </div>
-            <p className="step-question">See what Meta ads can do for your business.</p>
-            <p className="step-hint">Takes about 30 seconds. First, how can we reach you?</p>
             <div className="input-group">
               <label className="step-field-label" htmlFor={`${location}-full-name`}>Full name <span className="required">*</span></label>
               <input id={`${location}-full-name`} className="form-input" type="text" name="fullName" autoComplete="off" required
@@ -245,51 +234,49 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
                   inputMode="numeric" placeholder="98765 43210" value={phone}
                   onChange={(event) => setPhone(normaliseIndianPhone(event.target.value))} />
               </div>
-              <p className="field-note">By continuing, you agree we may save your details and contact you about this enquiry. <a className="underline" href="privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
             </div>
             {error && <p className="mb-3 text-sm form-error" role="alert">{error}</p>}
             <button className="btn btn-cta btn-submit flex w-full items-center justify-center gap-2" type="submit" disabled={busy}>
-              {busy && <Spinner />} Continue →
+              {busy && <Spinner />} <span className="btn-label">Continue</span><ButtonArrow />
             </button>
+            <p className="field-note form-consent">By continuing, you agree we may save your details and contact you about this enquiry. <a className="underline" href="privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
           </div>
         </form>
       ) : (
         <form className="multi-step-form" onSubmit={(event) => { event.preventDefault(); void finishLead(false); }} noValidate>
           <div className="form-step active">
             <div className="input-group">
-              <label className="step-field-label" htmlFor={`${location}-category`}>Business category <span className="optional-tag">(optional)</span></label>
+              <label className="step-field-label" htmlFor={`${location}-category`}>Business category</label>
               <select id={`${location}-category`} className="form-input" value={qualification.business_category || ''}
                 onChange={(event) => setQualification({ ...qualification, business_category: event.target.value || null })}>
                 <option value="">Select your business category</option>
                 {BUSINESS_CATEGORIES.map((value) => <option key={value} value={value}>{value}</option>)}
               </select>
             </div>
-            <fieldset className="step-fieldset mb-5">
-              <legend className="step-field-label">What is your biggest challenge? <span className="optional-tag">(optional)</span></legend>
-              <div className="options-grid--compact grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {PAIN_POINTS.map((value) => <OptionCard key={value} value={value}
-                  selected={qualification.pain_point === value}
-                  onClick={() => setQualification({ ...qualification,
-                    pain_point: qualification.pain_point === value ? null : value })} />)}
-              </div>
-            </fieldset>
-            <fieldset className="step-fieldset mb-5">
-              <legend className="step-field-label">How soon do you want to start? <span className="optional-tag">(optional)</span></legend>
-              <div className="options-grid--compact grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {START_TIMELINES.map((value) => <OptionCard key={value} value={value}
-                  selected={qualification.start_timeline === value}
-                  onClick={() => setQualification({ ...qualification,
-                    start_timeline: qualification.start_timeline === value ? null : value })} />)}
-              </div>
-            </fieldset>
-            <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
+            <div className="input-group">
+              <label className="step-field-label" htmlFor={`${location}-challenge`}>What is your biggest challenge?</label>
+              <select id={`${location}-challenge`} className="form-input" value={qualification.pain_point || ''}
+                onChange={(event) => setQualification({ ...qualification, pain_point: event.target.value || null })}>
+                <option value="">Select your main challenge</option>
+                {PAIN_POINTS.map((value) => <option key={value} value={value}>{value}</option>)}
+              </select>
+            </div>
+            <div className="input-group">
+              <label className="step-field-label" htmlFor={`${location}-timeline`}>How soon do you want to start?</label>
+              <select id={`${location}-timeline`} className="form-input" value={qualification.start_timeline || ''}
+                onChange={(event) => setQualification({ ...qualification, start_timeline: event.target.value || null })}>
+                <option value="">Select a start time</option>
+                {START_TIMELINES.map((value) => <option key={value} value={value}>{value}</option>)}
+              </select>
+            </div>
+            <div className="grid grid-cols-1 gap-x-5 sm:grid-cols-2">
               <div className="input-group">
-                <label className="step-field-label" htmlFor={`${location}-website`}>Business Website <span className="optional-tag">(Optional)</span></label>
+                <label className="step-field-label" htmlFor={`${location}-website`}>Business website</label>
                 <input id={`${location}-website`} className="form-input" type="text" inputMode="url" placeholder="yourbusiness.com"
                   value={websiteText} onChange={(event) => setWebsiteText(event.target.value)} />
               </div>
               <div className="input-group">
-                <label className="step-field-label" htmlFor={`${location}-instagram`}>Business Instagram @handle <span className="optional-tag">(Optional)</span></label>
+                <label className="step-field-label" htmlFor={`${location}-instagram`}>Instagram handle</label>
                 <div className="phone-input-wrap">
                   <span className="phone-prefix" aria-hidden="true">@</span>
                   <input id={`${location}-instagram`} className="form-input phone-field" type="text" placeholder="yourbusiness"
@@ -299,7 +286,7 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
             </div>
             {error && <p className="mb-3 text-sm form-error" role="alert">{error}</p>}
             <button className="btn btn-cta btn-submit flex w-full items-center justify-center gap-2" type="submit" disabled={busy || savingStepOne}>
-              {(busy || savingStepOne) && <Spinner />} Get My Free Plan
+              {(busy || savingStepOne) && <Spinner />} <span className="btn-label">Book My Free Call</span><ButtonArrow />
             </button>
             <button className="mt-3 w-full text-center text-sm font-semibold form-muted underline disabled:opacity-50" type="button"
               onClick={() => { void finishLead(true); }} disabled={busy || savingStepOne}>Skip &amp; Finish</button>

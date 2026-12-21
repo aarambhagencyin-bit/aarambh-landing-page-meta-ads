@@ -79,6 +79,62 @@ for (const width of [360, 390, 768, 1440]) {
   });
 }
 
+test('compact header scrolls away and mobile CTA icons stay beside their labels', async () => {
+  for (const width of [320, 390]) {
+    const { context, page } = await freshPage({ viewport: { width, height: 844 }, reducedMotion: 'reduce' });
+    try {
+      await page.goto(base);
+      await page.locator('#top-full-name').waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      const layout = await page.evaluate(() => {
+        const header = document.querySelector('.site-header');
+        return { headerPosition: getComputedStyle(header).position, headerHeight: header.getBoundingClientRect().height,
+          headingFont: getComputedStyle(document.querySelector('.hero-title')).fontFamily,
+          timerFont: getComputedStyle(document.querySelector('#sticky-countdown')).fontFamily,
+          formHeight: document.querySelector('#form-top').getBoundingClientRect().height,
+          fieldGap: document.querySelector('label[for="top-phone"]').getBoundingClientRect().top -
+            document.querySelector('#top-full-name').getBoundingClientRect().bottom,
+          buttons: [...document.querySelectorAll('.btn')].filter((button) => button.getBoundingClientRect().width > 0)
+            .map((button) => ({ text: button.innerText.trim(), fits: button.scrollWidth <= button.clientWidth + 2 })),
+          icons: [...document.querySelectorAll('.btn > .btn-icon')].filter((icon) => icon.getBoundingClientRect().width > 0)
+            .map((icon) => {
+              const label = icon.previousElementSibling.getBoundingClientRect(), arrow = icon.getBoundingClientRect();
+              return { fits: arrow.width >= 17 && arrow.width <= 19 && arrow.left >= label.right + 4 &&
+                arrow.top >= label.top - 1 && arrow.bottom <= label.bottom + 1 };
+            }) };
+      });
+      assert.equal(layout.headerPosition, 'relative');
+      assert.ok(layout.headerHeight <= 74);
+      assert.match(layout.headingFont, /Inter/);
+      assert.match(layout.timerFont, /Inter/);
+      assert.ok(layout.formHeight < 650, `contact form should fit comfortably: ${layout.formHeight}`);
+      assert.ok(layout.fieldGap >= 23, `field groups need breathing room: ${layout.fieldGap}`);
+      assert.ok(layout.buttons.every((button) => button.fits), JSON.stringify(layout.buttons.filter((button) => !button.fits)));
+      assert.ok(layout.icons.length > 3 && layout.icons.every((icon) => icon.fits));
+      await page.mouse.move(5, 300);
+      await page.mouse.wheel(0, 600);
+      await page.waitForFunction(() => document.querySelector('.site-header').getBoundingClientRect().bottom < 0);
+    } finally { await context.close(); }
+  }
+});
+
+test('primary CTA emphasis is brief and stops when reduced motion is selected', async () => {
+  const { context, page } = await freshPage();
+  try {
+    await page.goto(base);
+    await page.waitForFunction(() => document.querySelector('#hero-cta-btn').classList.contains('cta-attention'));
+    const animation = await page.locator('#hero-cta-btn').evaluate((button) => {
+      const style = getComputedStyle(button);
+      return { name: style.animationName, duration: style.animationDuration, iterations: style.animationIterationCount };
+    });
+    assert.equal(animation.name, 'cta-attention');
+    assert.ok(parseFloat(animation.duration) * Number(animation.iterations) < 3);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForFunction(() => !document.querySelector('#hero-cta-btn').classList.contains('cta-attention'));
+    assert.equal(await page.locator('#hero-cta-btn').evaluate((button) => getComputedStyle(button).animationName), 'none');
+  } finally { await context.close(); }
+});
+
 test('wheel smoothing, CTA completion, interruption, and native keyboard navigation', async () => {
   const { context, page, errors } = await freshPage();
   try {
@@ -89,13 +145,13 @@ test('wheel smoothing, CTA completion, interruption, and native keyboard navigat
     await page.mouse.wheel(0, 900);
     await page.waitForFunction(() => scrollY > 20 && document.documentElement.classList.contains('lenis-smooth'));
     await page.waitForFunction(() => scrollY > 850);
-    await page.locator('#header-cta-btn').click();
+    await page.locator('#work-cta-btn').click();
     await page.waitForFunction(() => document.activeElement?.id === 'top-full-name');
-    const gap = await page.evaluate(() => document.getElementById('form-top').getBoundingClientRect().top - document.querySelector('.site-header').getBoundingClientRect().bottom);
-    assert.ok(gap >= 8 && gap < 20, `form clears header: ${gap}`);
+    const gap = await page.locator('#form-top').evaluate((el) => el.getBoundingClientRect().top);
+    assert.ok(gap >= 8 && gap < 20, `form uses the non-sticky header offset: ${gap}`);
     await page.mouse.wheel(0, 2000);
     await page.waitForFunction(() => scrollY > 1500);
-    await page.locator('#header-cta-btn').click();
+    await page.locator('#work-cta-btn').click();
     await page.mouse.wheel(0, 500);
     await page.waitForTimeout(900);
     assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'top-full-name');
@@ -177,19 +233,19 @@ for (const { skip, location } of [{ skip: false, location: 'top' }, { skip: true
       await top.locator('input[name="phone"]').fill('9876543210');
       assert.equal(await progress.getAttribute('aria-valuenow'), '29');
       await top.getByRole('button', { name: 'Continue' }).click();
-      await top.locator('select').waitFor();
+      await top.getByLabel('Business category', { exact: true }).waitFor();
       assert.equal(await progress.getAttribute('aria-valuenow'), '29');
-      assert.ok(await top.getByText("Don't miss the chance to get specific advice.").isVisible());
+      assert.ok(await top.getByText('Help us prepare advice for your business. All details below are optional.').isVisible());
       await page.screenshot({ path: `${output}/form-step-two-${skip ? 'skip' : 'complete'}.png`, fullPage: false, animations: 'disabled' });
       if (!skip) {
-        await top.locator('select').selectOption({ index: 1 });
-        await top.locator('.btn-option').first().click();
-        await top.getByRole('group', { name: 'How soon do you want to start?' }).locator('.btn-option').first().click();
+        await top.locator(`#${location}-category`).selectOption({ index: 1 });
+        await top.locator(`#${location}-challenge`).selectOption({ index: 1 });
+        await top.locator(`#${location}-timeline`).selectOption({ index: 1 });
         await top.locator(`#${location}-website`).fill('example.test');
         await top.locator(`#${location}-instagram`).fill('example');
         assert.equal(await progress.getAttribute('aria-valuenow'), '100');
         assert.ok(await top.getByText('Ready to send', { exact: false }).isVisible());
-        await top.getByRole('button', { name: 'Get My Free Plan', exact: true }).click();
+        await top.getByRole('button', { name: 'Book My Free Call', exact: true }).click();
       } else {
         await top.getByRole('button', { name: 'Skip & Finish' }).click();
       }
@@ -285,7 +341,7 @@ test('paid PageViews share browser/server IDs and contact capture refreshes late
     await top.locator('input[name="fullName"]').fill('Matching Review');
     await top.locator('input[name="phone"]').fill('9876543210');
     await top.getByRole('button', { name: 'Continue' }).click();
-    await top.locator('select').waitFor();
+    await top.getByLabel('Business category', { exact: true }).waitFor();
     const browserLead = await page.evaluate(() => window.fbq.queue.find((item) => item[1] === 'Lead'));
     await top.getByRole('button', { name: 'Skip & Finish' }).click();
     await page.waitForURL('**/thank-you.html?**');
@@ -316,7 +372,7 @@ for (const { query, paid } of [
       await top.locator('input[name="fullName"]').fill('Attribution Review');
       await top.locator('input[name="phone"]').fill('9876543210');
       await top.getByRole('button', { name: 'Continue' }).click();
-      await top.locator('select').waitFor();
+      await top.getByLabel('Business category', { exact: true }).waitFor();
       const leads = await page.evaluate(() => (window.fbq?.queue || []).filter((event) => event[1] === 'Lead').length);
       assert.equal(leads, paid ? 1 : 0);
       assert.equal(await page.locator('script[src*="connect.facebook.net"]').count(), paid ? 1 : 0);
