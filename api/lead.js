@@ -247,6 +247,22 @@ function sheetsPayload(lead, req, location) {
   };
 }
 
+function sheetsResponseKind(text, url = '') {
+  if (text === 'ok') return 'saved';
+  if (text === 'ignored') return 'ignored';
+  if (text === 'invalid') return 'invalid_contact';
+  if (text === 'Aarambh Meta Ads lead endpoint is live') return 'expected_greeting';
+  if (/accounts\.google\.com/i.test(url) || /ServiceLogin|id="identifierId"|Sign in.*Google Accounts/i.test(text)) return 'authorization_required';
+  if (/^error:/i.test(text)) {
+    if (/null.*(?:getSheetByName|getSheets)|(?:active spreadsheet|spreadsheet).*(?:not found|not available)/i.test(text)) return 'spreadsheet_unavailable';
+    if (/permission|authorization|access denied/i.test(text)) return 'script_permission_error';
+    if (/quota|too many times|limit exceeded/i.test(text)) return 'script_quota_error';
+    return 'apps_script_error';
+  }
+  if (/<(?:!doctype|html|head|body)[\s>]/i.test(text)) return 'html_response';
+  return 'unexpected_response';
+}
+
 async function forwardToSheets(data, res) {
   try {
     const upstream = await fetch(process.env.APPS_SCRIPT_URL, {
@@ -258,7 +274,8 @@ async function forwardToSheets(data, res) {
     });
     const receipt = (await upstream.text()).trim();
     if (!upstream.ok || !['ok', 'ignored'].includes(receipt)) {
-      return error(res, 502, 'SHEETS_REJECTED', 'The submission was not confirmed');
+      return res.status(502).json({ error: { code: 'SHEETS_REJECTED', message: 'The submission was not confirmed' },
+        diagnostic: { upstream_status: upstream.status || null, response_kind: sheetsResponseKind(receipt, upstream.url) } });
     }
     return res.status(200).json({ legacy: true });
   } catch {
@@ -277,12 +294,33 @@ module.exports = async (req, res) => {
     const crmToken = Boolean(process.env.CRM_WEBHOOK_TOKEN);
     const partial = sheets || (crmToken && (upsert || Boolean(process.env.CRM_CREATE_WEBHOOK_URL)));
     const complete = sheets || (crmToken && (upsert || Boolean(process.env.CRM_STEP2_UPDATE_URL)));
-    return res.status(200).json({
+    const status = {
       destination: upsert ? 'crm_upsert' : sheets ? 'google_sheets' : process.env.CRM_CREATE_WEBHOOK_URL ? 'crm_legacy' : 'unconfigured',
       contact_route_configured: partial,
       completion_route_configured: complete,
       upstream_connectivity_verified: false
-    });
+    };
+    const verify = req.query?.verify || new URLSearchParams(String(req.url || '').split('?')[1] || '').get('verify');
+    if (sheets && verify === '1') {
+      const configured = String(process.env.APPS_SCRIPT_URL).trim();
+      let endpoint;
+      try { endpoint = new URL(configured); } catch { /* Report configuration only. */ }
+      const deployment = endpoint?.pathname.match(/\/s\/([^/]+)\/exec\/?$/)?.[1];
+      status.apps_script_url_format_valid = endpoint?.hostname === 'script.google.com' && Boolean(deployment);
+      status.deployment_suffix = deployment ? deployment.slice(-8) : null;
+      if (status.apps_script_url_format_valid) {
+        try {
+          // A GET calls only doGet; the supplied script's normal greeting does
+          // not touch Sheets, send email, or send Meta events.
+          const upstream = await fetch(configured, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(8000) });
+          const receipt = (await upstream.text()).trim();
+          const kind = sheetsResponseKind(receipt, upstream.url);
+          status.upstream_connectivity_verified = upstream.ok && kind === 'expected_greeting';
+          status.upstream = { http_status: upstream.status, response_kind: kind };
+        } catch { status.upstream = { response_kind: 'connection_failed' }; }
+      }
+    }
+    return res.status(200).json(status);
   }
   if (req.method !== 'POST') return error(res, 405, 'METHOD_NOT_ALLOWED', 'Use POST');
   let raw = req.body;

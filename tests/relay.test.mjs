@@ -258,6 +258,25 @@ test('Apps Script errors and unrecognized acknowledgements never claim successfu
   assert.equal((await submit(base)).body.error.code, 'SHEETS_UNAVAILABLE');
 });
 
+test('failed Sheet responses expose safe classifications without raw Google pages or private URLs', async () => {
+  sheetsEnvironment();
+  for (const [receipt, url, kind] of [
+    ['invalid', '', 'invalid_contact'],
+    ['<html>Google error</html>', '', 'html_response'],
+    ['<html>Sign in</html>', 'https://accounts.google.com/ServiceLogin', 'authorization_required'],
+    ['error: Cannot read properties of null (reading getSheetByName)', '', 'spreadsheet_unavailable'],
+    ['error: You do not have permission to access the document', '', 'script_permission_error']
+  ]) {
+    global.fetch = async () => ({ ok: true, status: 200, url, text: async () => receipt });
+    const result = await submit(base);
+    assert.equal(result.statusCode, 502);
+    assert.equal(result.body.error.code, 'SHEETS_REJECTED');
+    assert.equal(result.body.diagnostic.response_kind, kind);
+    assert.ok(!JSON.stringify(result.body).includes('<html>'));
+    assert.ok(!JSON.stringify(result.body).includes('https://'));
+  }
+});
+
 test('explicit CRM upsert retains precedence over an existing Apps Script setting', async () => {
   sheetsEnvironment();
   upsertEnvironment();

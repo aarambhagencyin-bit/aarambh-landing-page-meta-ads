@@ -43,3 +43,22 @@ test('health reports absent configuration and missing CRM credentials without cl
   assert.equal(status.contact_route_configured, false);
   assert.equal(status.completion_route_configured, false);
 });
+
+test('explicit upstream verification performs only a GET and reports safe connection diagnostics', async () => {
+  await health({ APPS_SCRIPT_URL: 'https://script.google.com/macros/s/deployment-12345678/exec' });
+  global.fetch = async (url, options) => {
+    assert.equal(options.method, 'GET');
+    assert.equal(options.body, undefined);
+    return { ok: true, status: 200, url, text: async () => 'Aarambh Meta Ads lead endpoint is live' };
+  };
+  const res = { setHeader() {}, status() { return this; }, json(body) { this.body = body; return this; } };
+  await handler({ method: 'GET', query: { action: 'health', verify: '1' } }, res);
+  assert.equal(res.body.upstream_connectivity_verified, true);
+  assert.equal(res.body.deployment_suffix, '12345678');
+  assert.equal(res.body.upstream.response_kind, 'expected_greeting');
+  global.fetch = async () => ({ ok: true, status: 200, url: 'https://accounts.google.com/ServiceLogin', text: async () => '<html>Sign in</html>' });
+  await handler({ method: 'GET', query: { action: 'health', verify: '1' } }, res);
+  assert.equal(res.body.upstream_connectivity_verified, false);
+  assert.equal(res.body.upstream.response_kind, 'authorization_required');
+  assert.ok(!JSON.stringify(res.body).includes('script.google.com'));
+});
