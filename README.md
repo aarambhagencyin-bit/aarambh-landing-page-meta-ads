@@ -1,89 +1,74 @@
-# Aarambh Agency — High-Conversion Landing Page
+# Aarambh Agency landing page
 
-A fast, mobile-first, conversion-focused landing page for **Aarambh Agency**, a digital marketing agency in Ahmedabad, India. Built specifically as the destination for Meta (Facebook & Instagram) ads to generate high-intent business inquiries via a **step-by-step audit form** or **direct WhatsApp chat**.
+## Brand and page scrolling
 
-Built with **plain HTML5, CSS3, and vanilla JavaScript** (Zero frameworks, zero dependencies, strictly under 15KB JS, sub-second 4G load time).
+The landing, thank-you and privacy pages use the 2026 parchment/ink/Neel identity. The original Hindi logos, आ favicons, sharing preview and paper textures are supplied by `Aarambh-Web-Kit.zip` and integrated into the pages. See [brand implementation and PDF rule checklist](docs/brand-implementation.md) for asset integration and review details.
 
----
+`npm run build` builds both the form and the independent Lenis scrolling bundle. With `npm run dev` running, `npm run test:browser` verifies responsive layouts, navigation, scrolling and mocked form submissions. Review screenshots are saved to `output/brand-review/`.
 
-## 🚀 Quick Deployment Guide
+A static landing page for Meta ads. The two-step lead form is mounted inside the existing hero and lower-page form cards. The surrounding page layout and styles stay in `index.html` and `style.css`.
 
-### Option 1: Netlify (Recommended — Drag & Drop in 60s)
-1. Go to [app.netlify.com/drop](https://app.netlify.com/drop)
-2. Drag and drop this entire project folder (`aarambh landing page`) into your browser.
-3. Your site is instantly live with free global CDN and HTTPS!
-4. *(Optional)* Connect your custom domain (e.g. `aarambhagency.com`) under **Domain Management**.
+## Existing Google Sheets connection
 
-### Option 2: Vercel (Static Zero-Config)
-1. Install Vercel CLI: `npm i -g vercel` (or link your repository via [vercel.com](https://vercel.com)).
-2. In this project folder, run:
-   ```bash
-   vercel --prod
-   ```
-3. Follow the terminal prompts. Your landing page is live in seconds.
+The deployed Google Sheets integration continues to use the existing server-side `APPS_SCRIPT_URL`. Keep that hosting setting in place. The relay translates the new form into the same flat `lead_id`, `lead_stage`, `full_name`, `whatsapp_number` and attribution fields and sends both contact and completed revisions to Apps Script. Cached older forms are supported too. A success requires Apps Script's existing `ok` or `ignored` acknowledgement; failures remain queued for retry.
 
-### Option 3: GitHub Pages
-1. Create a repository on GitHub (e.g. `aarambh-landing-page`).
-2. Run in terminal:
-   ```bash
-   git init
-   git add .
-   git commit -m "Deploy Aarambh Agency landing page"
-   git branch -M main
-   git remote add origin https://github.com/YOUR_USERNAME/aarambh-landing-page.git
-   git push -u origin main
-   ```
-3. In GitHub repo settings: Navigate to **Settings > Pages > Branch: main > Save**.
+Routing precedence is explicit CRM upsert, then the existing Apps Script connection, then the separate CRM create/update routes. No endpoint, token or Google Sheet identifier is shipped in browser assets.
 
----
+## Lead form
 
-## 🔑 The 9 Placeholders to Replace Before Running Ads
+**Step 1** requires a full name and a 10-digit Indian mobile number. Continuing creates a `lead_session_id` and `step1_lead_event_id`, fires one browser Meta Pixel `Lead` event, and sends revision 1 with `status: "partial"` to `/api/lead`. The server route forwards it through the configured Apps Script or CRM connection immediately.
 
-Before turning on your Meta Ads budget, update these 9 placeholders:
+The progress bar starts at 0% and counts seven valid details, shows answered and remaining counts, and stays visible within the form while scrolling. Opening step 2 does not falsely imply 100% completion. Completion messaging explains the benefit of preparing specific advice; optional answers remain optional.
 
-| # | Placeholder | Location | What to Replace |
-|---|---|---|---|
-| **1** | **WhatsApp Number** | `script.js` (line 10) & `thank-you.html` (line 28) | Set `WHATSAPP_NUMBER = "917016160667"` (country code `91` followed by 10 digits without spaces or `+`). |
-| **2** | **Form Endpoint** | `script.js` (line 11) | Replace `FORM_ENDPOINT` with your Formspree endpoint, Web3Forms access key, or Google Apps Script Web App URL. |
-| **3** | **Meta Pixel ID** | `script.js` (line 12) & `thank-you.html` (line 27) | Replace `YOUR_META_PIXEL_ID_HERE` with your 15–16 digit Meta Dataset / Pixel ID. |
-| **4** | **Logo** | `assets/logo.png` & `index.html` (line 62) | Place your transparent PNG/SVG logo in `assets/logo.png` or edit the brand name text. |
-| **5** | **Hero Media** | `assets/hero.mp4` / `assets/hero.webp` | Replace the CSS phone screen mock or place your 9:16 looping vertical video in `assets/hero.mp4`. |
-| **6** | **Work Items** | `script.js` (`WORK_ITEMS` array) | Update client niches, campaign descriptions, and bold result metrics for Reels, Websites, and Social tabs. |
-| **7** | **Case Study (Numbers & Screenshot)** | `index.html` (lines 200–265) & `assets/case-study.webp` | Replace client name, problem, solution, bold results metrics, client quote, and add a real Meta Ads Manager screenshot in `assets/case-study.webp`. |
-| **8** | **Founder Name & Photo** | `index.html` (lines 280–310) & `assets/founder.webp` | Replace `"Hardik Dave"` with your name, and update the founder photo frame. |
-| **9** | **Portfolio & Privacy Policy Links** | `script.js` (line 13) & `privacy.html` | Update `PORTFOLIO_URL` to your Instagram / Notion portfolio, and customize the address and contact details in `privacy.html`. |
+**Step 2** is optional. It asks for business category, main pain point, start timeline, website, and Instagram handle. Submit or **Skip & Finish** sends revision 2 with `status: "complete"`, all answers collected so far, and the same `lead_session_id`, then redirects to the existing `thank-you.html` page. The form does not fire a second browser `Lead` event.
 
----
+**For deployments using the separate CRM create route only:** The supplied webhook creates leads but treats a repeated submission as a duplicate. The new versioned JSON contract is ready; set `CRM_LEAD_UPSERT_URL` when the CRM implements the single upsert endpoint. Until then, `/api/lead` converts revision 1 to the old create payload. It sends revision 2 only if the old `CRM_STEP2_UPDATE_URL` is configured; otherwise the browser queues it for retry. The thank-you page reports that contact was received but optional answers are unconfirmed.
 
-## ⚙️ How Form Routing & Lead Scoring Works
+The page's booking CTAs link to `#form-top`, which contains the new form. The CTA scroll handler focuses its `fullName` field.
 
-- **Step-by-Step Flow**: The 6-step form asks: Business Type → Primary Need → Ad Budget → Decision Maker → Timeline → Contact Info.
-- **Auto-Advance**: Choice questions advance automatically on tap (180ms tactile delay).
-- **Automated Lead Priority**: The script automatically scores leads:
-  - `lead_priority: "high"` if budget is `₹15k–30k` or `₹30k+` **AND** start timeline is `This week` or `This month`.
-  - `lead_priority: "low"` otherwise.
-  - This is included invisibly in the JSON payload sent to your `FORM_ENDPOINT`.
-- **Meta Pixel Tracking**:
-  - Automatically tracks standard `Lead` events on form submission and on WhatsApp button clicks.
-  - Tracks `Lead` on `thank-you.html` only if direct arrival (deduplicated with `sessionStorage` so form submissions aren't double-counted).
-- **Network Fallback**: If the visitor's internet fails or the form endpoint encounters an error, a friendly WhatsApp button appears prefilled with all their answers so you never lose an enquiry.
+The version 2 JSON contract is documented in [docs/crm-lead-contract.md](docs/crm-lead-contract.md). It uses `form_id`, `form_version`, `lead_session_id`, `revision`, `status`, `step_id`, `contact`, and a flexible `answers` array. The CRM can use `meta_capi_data.step2_qualified_event_id` for a server-side `QualifiedLead` event when the score is at least 80; this site does not send that server event.
 
----
+### Score rules
 
-## 🎨 Design System Tokens (`style.css`)
-- **Typography**:
-  - **Display (Headings & Numbers)**: `Cormorant Garamond` (400, 600, 700)
-  - **Functional (Body, Buttons & Inputs)**: `Montserrat` (400, 500, 600, 700, 800)
-- **Color Palette**:
-  - **Main Background**: `#FFFFFF` (`--bg-primary`)
-  - **Alternate Section Background**: `#F5F5F5` (`--bg-secondary`)
-  - **Card Background**: `#FFFFFF` (`--bg-card`)
-  - **Primary Text**: `#1A1A1A` (`--text-primary`)
-  - **Secondary Text**: `#555555` (`--text-secondary`)
-  - **Muted Text**: `#737373` (`--text-muted`)
-  - **Primary Red (CTA & Highlights)**: `#D62828` (`--primary-red`)
-  - **Darker Red (Hover & Active)**: `#B91F24` (`--red-hover`)
-  - **Burnt Orange Accent**: `#E86F30` (`--accent-orange`)
-  - **Subtle Red Highlight**: `#FDECEC` (`--bg-subtle-red`)
-  - **Borders & Dividers**: `#E5E5E5` (`--border-color`)
-  - **Footer Background**: `#1A1A1A` (`--bg-footer`)
+| Answer | Points |
+|---|---:|
+| Valid name and phone | 15 |
+| Start within 7 days / this month / 1–3 months | 30 / 20 / 10 |
+| Poor lead quality or poor ROI / inconsistent leads / exploring | 25 / 15 / 0 |
+| Healthcare, real estate, e-commerce, or coaching / local service or retail | 15 / 5 |
+| Website and Instagram / either one | 15 / 10 |
+
+Scores of 80+ are **Tier A - Hot SQL**, 50–79 are **Tier B - Warm MQL**, and below 50 are **Tier C - Low Intent**. `calculateLeadScore` is a pure TypeScript helper in `src/lead-capture/leadScoring.ts`.
+
+## Connect the CRM webhook
+
+The browser sends JSON to the same-origin `/api/lead` route. That route sends JSON to the CRM with `Authorization: Bearer <token>` and a stable `Idempotency-Key` for each form, lead session, and revision. The URL and token live only in server environment variables:
+
+```text
+CRM_LEAD_UPSERT_URL=your-new-single-upsert-url
+CRM_CREATE_WEBHOOK_URL=your-create-webhook-url
+CRM_STEP2_UPDATE_URL=your-step-2-update-url
+CRM_WEBHOOK_TOKEN=your-private-token
+```
+
+The latest create URL and token are in an ignored, owner-readable `.env.local` file for local use. `CRM_LEAD_UPSERT_URL` is intentionally unset until the CRM provides an endpoint that returns the required JSON receipt. When it is set, the relay sends every revision there and checks its receipt. Set the same variables in the hosting provider before deployment. Do not put the token in browser JavaScript. A static-only host cannot run `/api/lead`; use Vercel or an equivalent serverless host.
+
+On a network failure or missing Step 2 update route, the form retries once and then stores the payload in the browser's `localStorage` queue. It retries queued records on the landing and thank-you pages when they load or the browser comes back online, and offers a WhatsApp fallback. Browser storage can be cleared or unavailable, so delivery is only confirmed after the CRM returns 2xx. The form has a hidden bot trap and checks the phone format, but it does not verify phone ownership; an OTP or follow-up call would be needed for that.
+
+The form captures Meta cookies and URL attribution parameters in `sessionStorage`. It requests public IP data from [ipify](https://www.ipify.org/) using `https://api.ipify.org?format=json`; if that request fails, the IP field is `null`.
+
+## Build and preview locally
+
+```bash
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm run dev
+```
+
+Open `http://127.0.0.1:3000`. The build writes `assets/lead-form.js`, `assets/lead-form.css`, and `assets/lead-queue.js`; it also builds `server/lead-scoring.cjs` from the TypeScript scoring helper. Rebuild after changing the form source. `npm run dev` serves the page and `/api/lead` locally using `.env.local`.
+
+The form source is in `src/lead-capture/LeadCaptureForm.tsx`, `leadScoring.ts`, `metaTracking.ts`, and `webhook.ts`. The secure forwarding route is `api/lead.js`; the unrelated `/api/recent` route remains in the repository.
+
+Vercel is explicitly configured as a static site with the existing `/api` functions. It runs `npm run build` and serves the project root, preserving current asset URLs. The generated scoring helper lives under `server/` and is included in the lead function.

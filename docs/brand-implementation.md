@@ -1,0 +1,65 @@
+# Aarambh brand implementation · December 2026
+
+Sources: **Aarambh brand kit.pdf** (24 pages) and **Aarambh-Web-Kit.zip**, supplied by the owner. The document is a design reference. Its stationery, publishing and social media examples do not authorize changes to external accounts.
+
+## Applied rules
+
+| PDF pages | Website treatment |
+| --- | --- |
+| 1–3 | Crafted, editorial presentation; original vector logos supplied by the Web Kit, with no font recreation. |
+| 4–5 | Original ink navbar/full logos and light footer logos retain its proportions, saffron drop, flourish, and clear space equal to the drop height. Full logo minimum: 120 CSS pixels. Smaller uses require the original आ mark. |
+| 6 | Parchment `#EAD5B3`, ink `#1E1A16`, saffron `#E2621B`, Neel `#24476B`, gold `#C9973A`, Sindoor `#B8321C`. Saffron is restricted to actions and small accents; gold is decorative rather than small text. |
+| 7 | Cormorant Garamond headings, Cinzel labels, Inter body and controls. Amita is reserved by a CSS token for future Hindi headlines; no unused font download or typed logo substitution. |
+| 8 | Exact tagline in the hero and all three page footers, contained as a complete phrase in each placement. |
+| 9–12 | Paper texture and fine gold rules translate the document examples into web styling. No stationery or invoice changes. |
+| 13–14 | Light header, ink footer, Neel hero, saffron actions. Owner selected the existing ads headline and visible two-step form instead of the PDF's tagline-only hero. |
+| 15–22 | Portfolio containers use the new palette. Existing client imagery, posters, videos, team photographs, social profiles, and publishing schedules are preserved. |
+| 23–24 | Flat surfaces; no logo stretching, outlining, gradients, glows, screenshots, or placement directly over busy photos. Tagline and existing contact details retained. |
+
+The Web Kit defines warm white `#FBF6EE` and muted ink `#5A4630`; these replace the earlier provisional values. The light surface, controls, notifications, sticky CTA, tabs, pricing, dialogs, privacy page and confirmation states share the brand tokens in `style.css`. The four supplied WebP paper textures replace the temporary grain. Neel texture is used for the hero and system panel, ink for footers, and light/parchment textures for the corresponding sections. Source assets are used without recoloring or rasterizing the vector logos.
+
+The owner selected white text for landing-page primary CTAs. Their deeper saffron interface shade `#C45119` and hover/focus shade `#B84916` keep white labels readable, including compact header buttons. The original `#E2621B` saffron remains exact in logos and the brand palette. Neel and warm white style secondary WhatsApp actions; the recognizable WhatsApp icon remains.
+
+## Integrated original assets
+
+`Aarambh-Web-Kit.zip` resolves all pending logo assets. The ZIP README/CSS are reference material; their sample domains, alternate hero copy, global styling and button shadow do not replace the owner's approved layout or accessible button treatment.
+
+- `assets/brand/logos/` contains the supplied pure-vector logos, marks and bindu. Headers use the compact ink logo at 120px wide. The thank-you header uses the full ink logo at 156px; all three footers use the full light logo at 176px. Each image keeps its intrinsic aspect ratio and includes clear space around the artwork.
+- Root favicon files include the SVG, ICO, 16/32px PNG fallbacks, Apple touch icon, Android 192/512px icons and the provided manifest. Each page links the favicon set and manifest, whose icon paths resolve to the root files.
+- `assets/brand/og-image.jpg` is the supplied 1200 × 630 sharing image. The existing canonical website origin is retained in metadata; the ZIP's example deployment domain is not adopted.
+- `assets/brand/backgrounds/` contains the four supplied WebP textures. Unused PNG logo alternatives and JPEG texture duplicates are not downloaded by the site.
+- Temporary text logos, letter favicon, paper grain and sharing artwork have been removed. No designer asset dependency remains.
+
+The local preview serves JPEG, ICO and webmanifest files with their corresponding MIME types.
+
+## Scrolling
+
+The landing page uses pinned Lenis 1.3.32 in its own local bundle, independently of the React form. A single animation loop smooths desktop wheel/trackpad input with `lerp: 0.1`; touch and keyboard scrolling remain native. Reduced-motion preferences are honored live. Same-page links measure the header and use a 12px gap. Booking links focus the form after arrival; interrupted navigation cancels the focus callback. The fresh-visit guard releases on trusted input. Media dialogs stop the page scroller and retain native inner scrolling; closing restores the page and triggering control. The CSS and anchor links work natively if the enhancement cannot load. The thank-you and privacy pages use native scrolling.
+
+## View animations
+
+Headings, story blocks, cards, and the lower form fade in and rise 16px over 650ms with up to 180ms of group stagger. IntersectionObserver reveals each item once. Content remains visible without the enhancement. Focus reveals a containing form immediately. Reduced motion disables the effect, including when the preference changes during a visit.
+
+## Build and review
+
+```sh
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm run dev
+```
+
+With the local preview running in a separate terminal:
+
+```sh
+npm run test:browser
+```
+
+The browser checks use the installed Chrome on macOS, or Playwright Chromium elsewhere (`npx playwright install chromium`). `BROWSER_EXECUTABLE` can select another Chromium executable. `PREVIEW_URL` selects a local preview origin. Tests mock `/api/lead` and IP lookup and suppress analytics, so they create no real CRM leads. Screenshots are written to ignored `output/brand-review/`.
+
+Review covers 360, 390, 768 and 1440px layouts across all three pages, wheel smoothing, CTA focus, interrupted scrolling, native keyboard and touch input, horizontal carousels, dialog scroll containment, live reduced motion, missing scroll bundle fallback, one-time view animations, and both completed and skipped optional form answers. Actual Safari and physical-device feel should be checked during final owner review. GitHub push is authorized by the owner; the linked Vercel project deploys from `main`.
+
+## Form completion and existing connection
+
+The form shows the percentage and number of valid details answered out of seven, plus how many remain. The sticky progress strip distinguishes answer completeness from successful delivery. Encouragement explains how details improve the free review, without invented scarcity or removing Skip & Finish. The existing Apps Script connection is retained through `APPS_SCRIPT_URL`, including its flat payload and acknowledgement format, with cached old forms supported. This compatibility is covered with mocked upstream tests; no real lead was added to Google Sheets during testing.

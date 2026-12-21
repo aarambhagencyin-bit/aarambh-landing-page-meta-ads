@@ -1,0 +1,8 @@
+node_modules/
+.env
+.env.local
+.env.*.local
+assets/lead-form.js.map
+assets/lead-form.css.map
+
+output/brand-review/

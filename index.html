@@ -13,19 +13,29 @@
   <meta property="og:description" content="We make your ads, show them to the right people and bring their enquiries to your WhatsApp. Book a free 30-minute call.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://aarambhagency.in/">
-  <meta property="og:image" content="https://aarambhagency.in/assets/logo.png">
+  <meta property="og:image" content="https://aarambhagency.in/assets/brand/og-image.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta name="twitter:image" content="https://aarambhagency.in/assets/brand/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Aarambh Agency — Every big story has an Aarambh.">
   <meta name="twitter:card" content="summary_large_image">
 
   <!-- Theme Color -->
-  <meta name="theme-color" content="#0B1F3A">
+  <meta name="theme-color" content="#24476B">
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="assets/logo.png">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon-16x16.png" type="image/png" sizes="16x16">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+  <link rel="manifest" href="/site.webmanifest">
 
-  <!-- Preconnect & Google Fonts: Plus Jakarta Sans & Inter -->
+  <!-- Brand typography: Cormorant Garamond, Cinzel and Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <!-- Keep a fresh visit at the hero until the visitor interacts with the page. -->
   <script>
@@ -56,8 +66,10 @@
   </script>
 
   <!-- Single Consolidated Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=16">
-  <link rel="stylesheet" href="src/styles/recent-bookings.css?v=3">
+  <link rel="stylesheet" href="style.css?v=form-progress-2026">
+  <link rel="stylesheet" href="assets/lead-form.css?v=form-progress-2026">
+  <link rel="stylesheet" href="assets/page-scroll.css?v=brand-2026">
+  <link rel="stylesheet" href="src/styles/recent-bookings.css?v=brand-2026">
 
   <!-- FAQPage Structured Data -->
   <script type="application/ld+json">
@@ -146,7 +158,8 @@ fbq('track', 'PageView');
     })(window, document, "clarity", "script", "ztha2x43aj");
 </script>
 </head>
-<body>
+<body class="landing-page">
+  <a class="skip-link" href="#main-content">Skip to content</a>
 
   <!-- =====================================================================
        MINIMAL HEADER (Logo)
@@ -154,14 +167,13 @@ fbq('track', 'PageView');
   <header class="site-header" role="banner">
     <div class="container header-container">
       <a href="#hero" class="brand-logo" aria-label="Aarambh Agency Home">
-        <img src="assets/logo.png" alt="Aarambh Agency Logo" class="brand-logo-img" width="36" height="30" onerror="this.style.display='none'">
-        <span class="brand-name">Aarambh<span class="brand-accent">Agency</span></span>
+        <img class="brand-logo-navbar" data-brand-asset="full-logo-ink" src="assets/brand/logos/aarambh-logo-navbar-ink.svg" alt="Aarambh Marketing Agency" width="120" height="60">
       </a>
       <a href="#form-top" class="btn btn-cta header-cta" id="header-cta-btn">Book My Free Call</a>
     </div>
   </header>
 
-  <main id="main-content">
+  <main id="main-content" tabindex="-1">
 
     <!-- =====================================================================
          1. HERO (Navy Background, White Text + Embedded Form Card)
@@ -182,6 +194,8 @@ fbq('track', 'PageView');
             We run your Facebook and Instagram ads, filter out time wasters, and send you only people who are ready to buy.
           </p>
 
+          <p class="brand-tagline hero-tagline">Every big story has an Aarambh.</p>
+
           <div class="hero-actions">
             <a href="#form-top" class="btn btn-cta btn-lg hero-mobile-cta" id="hero-cta-btn">
               Book My Free Call
@@ -199,246 +213,12 @@ fbq('track', 'PageView');
         <div class="hero-form-col">
           <!-- Hero Form Card (A) -->
           <div class="form-wrapper lead-form lead-form--compact" id="form-top" data-form="top">
-
-          <div class="form-header text-center">
-            <h2 id="top-form-heading" class="form-title">Let's get you more customers</h2>
-            <p class="form-subtitle">
-              Share your details and we will call you within 1 working day.
+            <div data-lead-capture-root="top"></div>
+            <p class="form-trust-badge">
+              <span class="form-trust-badge-icon" aria-hidden="true">✓</span>
+              <span>We've helped <strong>432+ founders</strong> cut wasted ad spend and improve ROI.</span>
             </p>
           </div>
-
-          <div class="form-progress-wrap" aria-live="polite">
-            <div class="progress-info">
-              <span class="step-indicator" id="top-step-indicator">Step 1 of 9</span>
-              <button type="button" class="btn-back" id="top-btn-back" style="display: none;" aria-label="Go back to previous step">
-                ← Back
-              </button>
-            </div>
-            <div class="progress-track" role="progressbar" id="top-progress-bar-track" aria-valuenow="11" aria-valuemin="0" aria-valuemax="100">
-              <div class="progress-bar" id="top-progress-bar" style="width: 11%;"></div>
-            </div>
-          </div>
-
-          <form id="top-lead-form" class="multi-step-form" novalidate>
-
-            <div class="hp-field" style="display: none !important;" aria-hidden="true">
-              <label for="top-company_fax_hp">Leave this empty</label>
-              <input type="text" id="top-company_fax_hp" name="company_fax_hp" tabindex="-1" autocomplete="off">
-            </div>
-
-            <!-- STEP 1: Name -->
-            <div class="form-step active" data-step="1" id="top-step-1">
-              <div class="step-fieldset">
-                <label for="top-full_name" class="step-question">See what Meta Ads can do for your business.</label>
-                <p class="step-hint">Takes about 60 seconds. First, what should we call you?</p>
-                <div class="input-group">
-                  <input type="text" id="top-full_name" name="full_name" class="form-input" placeholder="e.g. Ramesh Patel" required autocomplete="name">
-                  <span class="inline-error" id="top-error-full_name" data-error="full_name" role="alert"></span>
-                </div>
-                <button type="button" class="btn btn-next" id="top-btn-next-1" data-next="2">Continue →</button>
-              </div>
-            </div>
-
-            <!-- STEP 2: WhatsApp Number -->
-            <div class="form-step" data-step="2" id="top-step-2">
-              <div class="step-fieldset">
-                <label for="top-whatsapp_number" class="step-question">Nice to meet you, <span class="js-lead-name">there</span>! What's your WhatsApp number?</label>
-                <p class="step-hint">We'll call you on WhatsApp with your free plan.</p>
-                <div class="input-group">
-                  <div class="phone-input-wrap">
-                    <span class="phone-prefix" aria-label="Country Code India">+91</span>
-                    <input type="tel" id="top-whatsapp_number" name="whatsapp_number" class="form-input phone-field" placeholder="98765 43210" maxlength="10" inputmode="tel" required autocomplete="tel">
-                  </div>
-                  <span class="inline-error" id="top-error-whatsapp_number" data-error="whatsapp_number" role="alert"></span>
-                  <p class="field-note">By continuing, you agree we may save your details and contact you on WhatsApp about this enquiry. <a href="privacy.html" target="_blank" rel="noopener" style="text-decoration: underline; text-underline-offset: 2px;">Privacy Policy</a></p>
-                </div>
-                <button type="button" class="btn btn-next" id="top-btn-next-2" data-next="3">Continue →</button>
-              </div>
-            </div>
-
-            <!-- STEP 3: Business Type + Business Name & City -->
-            <div class="form-step" data-step="3" id="top-step-3">
-              <fieldset class="step-fieldset">
-                <legend class="step-question"><span class="js-lead-name">there</span>, what kind of business do you run?</legend>
-                <div class="options-grid options-grid--compact">
-                  <button type="button" class="btn-option" data-name="business_type" data-value="Jewellery" data-no-auto="true">
-                    <span class="opt-label">Jewellery</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="business_type" data-value="Real estate" data-no-auto="true">
-                    <span class="opt-label">Real estate</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="business_type" data-value="Clinic or healthcare" data-no-auto="true">
-                    <span class="opt-label">Clinic or healthcare</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="business_type" data-value="Retail or showroom" data-no-auto="true">
-                    <span class="opt-label">Retail or showroom</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="business_type" data-value="Education or coaching" data-no-auto="true">
-                    <span class="opt-label">Education or coaching</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="business_type" data-value="Services" data-no-auto="true">
-                    <span class="opt-label">Services</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="business_type" data-value="Other" data-no-auto="true">
-                    <span class="opt-label">Other</span>
-                  </button>
-                </div>
-                <span class="inline-error" id="top-error-business_type" data-error="business_type" role="alert"></span>
-              </fieldset>
-              <div class="input-group step-followup-field">
-                <label for="top-business_name_city" class="step-field-label">Business name and city <span class="required">*</span></label>
-                <input type="text" id="top-business_name_city" name="business_name_city" class="form-input" placeholder="e.g. Shree Jewellers, Surat" required autocomplete="organization">
-                <span class="inline-error" id="top-error-business_name_city" data-error="business_name_city" role="alert"></span>
-              </div>
-              <button type="button" class="btn btn-next" id="top-btn-next-3" data-next="4">Continue →</button>
-            </div>
-
-            <!-- STEP 4: Current Meta Ads Situation -->
-            <div class="form-step" data-step="4" id="top-step-4">
-              <fieldset class="step-fieldset">
-                <legend class="step-question"><span class="js-lead-name">there</span>, are you running Meta ads right now?</legend>
-                <div class="options-grid">
-                  <button type="button" class="btn-option" data-name="ads_situation" data-value="Yes, but results are poor">
-                    <span class="opt-label">Yes, but results are poor</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="ads_situation" data-value="Yes, and I want to scale">
-                    <span class="opt-label">Yes, and I want to scale</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="ads_situation" data-value="Tried before, then stopped">
-                    <span class="opt-label">Tried before, then stopped</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="ads_situation" data-value="Never tried">
-                    <span class="opt-label">Never tried</span>
-                  </button>
-                </div>
-                <span class="inline-error" id="top-error-ads_situation" data-error="ads_situation" role="alert"></span>
-              </fieldset>
-            </div>
-
-            <!-- STEP 5: Main Goal -->
-            <div class="form-step" data-step="5" id="top-step-5">
-              <fieldset class="step-fieldset">
-                <legend class="step-question">What would make the biggest difference for you, <span class="js-lead-name">there</span>?</legend>
-                <div class="options-grid">
-                  <button type="button" class="btn-option" data-name="main_goal" data-value="More enquiries on WhatsApp or calls">
-                    <span class="opt-label">More enquiries on WhatsApp or calls</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="main_goal" data-value="More store or site visits">
-                    <span class="opt-label">More store or site visits</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="main_goal" data-value="More bookings or appointments">
-                    <span class="opt-label">More bookings or appointments</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="main_goal" data-value="Better-quality leads, not spam">
-                    <span class="opt-label">Better-quality leads, not spam</span>
-                  </button>
-                </div>
-                <span class="inline-error" id="top-error-main_goal" data-error="main_goal" role="alert"></span>
-              </fieldset>
-            </div>
-
-            <!-- STEP 6: Monthly Ad Budget -->
-            <div class="form-step" data-step="6" id="top-step-6">
-              <fieldset class="step-fieldset">
-                <legend class="step-question"><span class="js-lead-name">there</span>, how much can you invest in ads each month?</legend>
-                <p class="step-hint">This is paid to Meta and is separate from our fee. It helps us plan what's realistic for you.</p>
-                <div class="options-grid">
-                  <button type="button" class="btn-option" data-name="ad_budget" data-value="Under ₹15,000">
-                    <span class="opt-label">Under ₹15,000</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="ad_budget" data-value="₹15,000–30,000">
-                    <span class="opt-label">₹15,000–30,000</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="ad_budget" data-value="₹30,000–60,000">
-                    <span class="opt-label">₹30,000–60,000</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="ad_budget" data-value="₹60,000–1,00,000">
-                    <span class="opt-label">₹60,000–1,00,000</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="ad_budget" data-value="Over ₹1,00,000">
-                    <span class="opt-label">Over ₹1,00,000</span>
-                  </button>
-                </div>
-                <span class="inline-error" id="top-error-ad_budget" data-error="ad_budget" role="alert"></span>
-              </fieldset>
-            </div>
-
-            <!-- STEP 7: Start Timing -->
-            <div class="form-step" data-step="7" id="top-step-7">
-              <fieldset class="step-fieldset">
-                <legend class="step-question">Almost done, <span class="js-lead-name">there</span>. When do you want to start?</legend>
-                <div class="options-grid">
-                  <button type="button" class="btn-option" data-name="start_timing" data-value="This week">
-                    <span class="opt-label">This week</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="start_timing" data-value="This month">
-                    <span class="opt-label">This month</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="start_timing" data-value="In 1–3 months">
-                    <span class="opt-label">In 1–3 months</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="start_timing" data-value="Just exploring">
-                    <span class="opt-label">Just exploring</span>
-                  </button>
-                </div>
-                <span class="inline-error" id="top-error-start_timing" data-error="start_timing" role="alert"></span>
-              </fieldset>
-            </div>
-
-            <!-- STEP 8: Decision Maker -->
-            <div class="form-step" data-step="8" id="top-step-8">
-              <fieldset class="step-fieldset">
-                <legend class="step-question">Are you the one who decides on marketing?</legend>
-                <div class="options-grid">
-                  <button type="button" class="btn-option" data-name="decision_maker" data-value="Yes">
-                    <span class="opt-label">Yes</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="decision_maker" data-value="Together with a partner">
-                    <span class="opt-label">Together with a partner</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="decision_maker" data-value="No, someone else decides">
-                    <span class="opt-label">No, someone else decides</span>
-                  </button>
-                </div>
-                <span class="inline-error" id="top-error-decision_maker" data-error="decision_maker" role="alert"></span>
-              </fieldset>
-            </div>
-
-            <!-- STEP 9: Contact Details & Submit -->
-            <div class="form-step" data-step="9" id="top-step-9">
-              <fieldset class="step-fieldset">
-                <legend class="step-question">Where should we send your free plan, <span class="js-lead-name">there</span>?</legend>
-                <div class="input-group">
-                  <label for="top-email" class="step-field-label">Email address <span class="optional-tag">(optional)</span></label>
-                  <input type="email" id="top-email" name="email" class="form-input" placeholder="you@business.com" inputmode="email" autocomplete="email">
-                  <span class="inline-error" id="top-error-email" data-error="email" role="alert"></span>
-                  <p class="field-note">We use your details only to contact you about this enquiry.</p>
-                </div>
-                <div class="input-group">
-                  <label for="top-website_or_instagram" class="step-field-label">Instagram page or website <span class="optional-tag">(optional)</span></label>
-                  <input type="text" id="top-website_or_instagram" name="website_or_instagram" class="form-input" placeholder="e.g. @yourbrand or yoursite.com" autocomplete="url">
-                </div>
-
-                <div class="submit-action-wrap">
-                  <button type="submit" class="btn btn-cta btn-submit" id="top-btn-submit">
-                    <span class="btn-text">Get My Free Plan</span>
-                    <span class="spinner" aria-hidden="true"></span>
-                  </button>
-                  <p class="submit-disclaimer">
-                    We'll call you within 1 working day. No spam, ever.
-                  </p>
-                </div>
-              </fieldset>
-            </div>
-
-          </form>
-
-          <p class="form-trust-badge">
-            <span class="form-trust-badge-icon" aria-hidden="true">✓</span>
-            <span>We've helped <strong>432+ founders</strong> cut wasted ad spend and improve ROI.</span>
-          </p>
-
-        </div>
 
       </div>
 
@@ -1247,254 +1027,17 @@ If you need a complete website, we can build that too. Landing pages and full we
     </section>
 
     <!-- =====================================================================
-         9. FORM (id="form", #F5F7FA Background, 9 Steps)
+         9. FORM (id="form", #F5F7FA Background, 2 Steps)
          ===================================================================== -->
     <section class="section form-section" id="form" aria-labelledby="main-form-heading">
       <div class="container form-container">
 
         <div class="form-wrapper lead-form" data-form="main">
-
-          <div class="form-header text-center">
-            <h2 id="main-form-heading" class="form-title">Let's get you more customers</h2>
-            <p class="form-subtitle">
-              Share your details and we will call you within 1 working day.
-            </p>
-          </div>
-
-          <!-- Progress Bar & Step Counter -->
-          <div class="form-progress-wrap" aria-live="polite">
-            <div class="progress-info">
-              <span class="step-indicator" id="main-step-indicator">Step 1 of 9</span>
-              <button type="button" class="btn-back" id="main-btn-back" style="display: none;" aria-label="Go back to previous step">
-                ← Back
-              </button>
-            </div>
-            <div class="progress-track" role="progressbar" id="main-progress-bar-track" aria-valuenow="11" aria-valuemin="0" aria-valuemax="100">
-              <div class="progress-bar" id="main-progress-bar" style="width: 11%;"></div>
-            </div>
-          </div>
-
-          <!-- 9-Step Form -->
-          <form id="main-lead-form" class="multi-step-form" novalidate>
-
-            <!-- Honeypot anti-bot hidden input (Leave empty) -->
-            <div class="hp-field" style="display: none !important;" aria-hidden="true">
-              <label for="main-company_fax_hp">Leave this empty</label>
-              <input type="text" id="main-company_fax_hp" name="company_fax_hp" tabindex="-1" autocomplete="off">
-            </div>
-
-            <!-- STEP 1: Name -->
-            <div class="form-step active" data-step="1" id="main-step-1">
-              <div class="step-fieldset">
-                <label for="main-full_name" class="step-question">Let's find out how many more customers Meta can bring you.</label>
-                <p class="step-hint">Takes about 60 seconds. First, what should we call you?</p>
-                <div class="input-group">
-                  <input type="text" id="main-full_name" name="full_name" class="form-input" placeholder="e.g. Ramesh Patel" required autocomplete="name">
-                  <span class="inline-error" id="main-error-full_name" data-error="full_name" role="alert"></span>
-                </div>
-                <button type="button" class="btn btn-next" id="main-btn-next-1" data-next="2">Continue →</button>
-              </div>
-            </div>
-
-            <!-- STEP 2: WhatsApp Number -->
-            <div class="form-step" data-step="2" id="main-step-2">
-              <div class="step-fieldset">
-                <label for="main-whatsapp_number" class="step-question">Nice to meet you, <span class="js-lead-name">there</span>! What's your WhatsApp number?</label>
-                <p class="step-hint">We'll call you on WhatsApp with your free plan.</p>
-                <div class="input-group">
-                  <div class="phone-input-wrap">
-                    <span class="phone-prefix" aria-label="Country Code India">+91</span>
-                    <input type="tel" id="main-whatsapp_number" name="whatsapp_number" class="form-input phone-field" placeholder="98765 43210" maxlength="10" inputmode="tel" required autocomplete="tel">
-                  </div>
-                  <span class="inline-error" id="main-error-whatsapp_number" data-error="whatsapp_number" role="alert"></span>
-                  <p class="field-note">By continuing, you agree we may save your details and contact you on WhatsApp about this enquiry. <a href="privacy.html" target="_blank" rel="noopener" style="text-decoration: underline; text-underline-offset: 2px;">Privacy Policy</a></p>
-                </div>
-                <button type="button" class="btn btn-next" id="main-btn-next-2" data-next="3">Continue →</button>
-              </div>
-            </div>
-
-            <!-- STEP 3: Business Type + Business Name & City -->
-            <div class="form-step" data-step="3" id="main-step-3">
-              <fieldset class="step-fieldset">
-                <legend class="step-question"><span class="js-lead-name">there</span>, what kind of business do you run?</legend>
-                <div class="options-grid options-grid--compact">
-                  <button type="button" class="btn-option" data-name="business_type" data-value="Jewellery" data-no-auto="true">
-                    <span class="opt-label">Jewellery</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="business_type" data-value="Real estate" data-no-auto="true">
-                    <span class="opt-label">Real estate</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="business_type" data-value="Clinic or healthcare" data-no-auto="true">
-                    <span class="opt-label">Clinic or healthcare</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="business_type" data-value="Retail or showroom" data-no-auto="true">
-                    <span class="opt-label">Retail or showroom</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="business_type" data-value="Education or coaching" data-no-auto="true">
-                    <span class="opt-label">Education or coaching</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="business_type" data-value="Services" data-no-auto="true">
-                    <span class="opt-label">Services</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="business_type" data-value="Other" data-no-auto="true">
-                    <span class="opt-label">Other</span>
-                  </button>
-                </div>
-                <span class="inline-error" id="main-error-business_type" data-error="business_type" role="alert"></span>
-              </fieldset>
-              <div class="input-group step-followup-field">
-                <label for="main-business_name_city" class="step-field-label">Business name and city <span class="required">*</span></label>
-                <input type="text" id="main-business_name_city" name="business_name_city" class="form-input" placeholder="e.g. Shree Jewellers, Surat" required autocomplete="organization">
-                <span class="inline-error" id="main-error-business_name_city" data-error="business_name_city" role="alert"></span>
-              </div>
-              <button type="button" class="btn btn-next" id="main-btn-next-3" data-next="4">Continue →</button>
-            </div>
-
-            <!-- STEP 4: Current Meta Ads Situation -->
-            <div class="form-step" data-step="4" id="main-step-4">
-              <fieldset class="step-fieldset">
-                <legend class="step-question"><span class="js-lead-name">there</span>, are you running Meta ads right now?</legend>
-                <div class="options-grid">
-                  <button type="button" class="btn-option" data-name="ads_situation" data-value="Yes, but results are poor">
-                    <span class="opt-label">Yes, but results are poor</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="ads_situation" data-value="Yes, and I want to scale">
-                    <span class="opt-label">Yes, and I want to scale</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="ads_situation" data-value="Tried before, then stopped">
-                    <span class="opt-label">Tried before, then stopped</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="ads_situation" data-value="Never tried">
-                    <span class="opt-label">Never tried</span>
-                  </button>
-                </div>
-                <span class="inline-error" id="main-error-ads_situation" data-error="ads_situation" role="alert"></span>
-              </fieldset>
-            </div>
-
-            <!-- STEP 5: Main Goal -->
-            <div class="form-step" data-step="5" id="main-step-5">
-              <fieldset class="step-fieldset">
-                <legend class="step-question">What would make the biggest difference for you, <span class="js-lead-name">there</span>?</legend>
-                <div class="options-grid">
-                  <button type="button" class="btn-option" data-name="main_goal" data-value="More enquiries on WhatsApp or calls">
-                    <span class="opt-label">More enquiries on WhatsApp or calls</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="main_goal" data-value="More store or site visits">
-                    <span class="opt-label">More store or site visits</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="main_goal" data-value="More bookings or appointments">
-                    <span class="opt-label">More bookings or appointments</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="main_goal" data-value="Better-quality leads, not spam">
-                    <span class="opt-label">Better-quality leads, not spam</span>
-                  </button>
-                </div>
-                <span class="inline-error" id="main-error-main_goal" data-error="main_goal" role="alert"></span>
-              </fieldset>
-            </div>
-
-            <!-- STEP 6: Monthly Ad Budget -->
-            <div class="form-step" data-step="6" id="main-step-6">
-              <fieldset class="step-fieldset">
-                <legend class="step-question"><span class="js-lead-name">there</span>, how much can you invest in ads each month?</legend>
-                <p class="step-hint">This is paid to Meta and is separate from our fee. It helps us plan what's realistic for you.</p>
-                <div class="options-grid">
-                  <button type="button" class="btn-option" data-name="ad_budget" data-value="Under ₹15,000">
-                    <span class="opt-label">Under ₹15,000</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="ad_budget" data-value="₹15,000–30,000">
-                    <span class="opt-label">₹15,000–30,000</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="ad_budget" data-value="₹30,000–60,000">
-                    <span class="opt-label">₹30,000–60,000</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="ad_budget" data-value="₹60,000–1,00,000">
-                    <span class="opt-label">₹60,000–1,00,000</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="ad_budget" data-value="Over ₹1,00,000">
-                    <span class="opt-label">Over ₹1,00,000</span>
-                  </button>
-                </div>
-                <span class="inline-error" id="main-error-ad_budget" data-error="ad_budget" role="alert"></span>
-              </fieldset>
-            </div>
-
-            <!-- STEP 7: Start Timing -->
-            <div class="form-step" data-step="7" id="main-step-7">
-              <fieldset class="step-fieldset">
-                <legend class="step-question">Almost done, <span class="js-lead-name">there</span>. When do you want to start?</legend>
-                <div class="options-grid">
-                  <button type="button" class="btn-option" data-name="start_timing" data-value="This week">
-                    <span class="opt-label">This week</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="start_timing" data-value="This month">
-                    <span class="opt-label">This month</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="start_timing" data-value="In 1–3 months">
-                    <span class="opt-label">In 1–3 months</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="start_timing" data-value="Just exploring">
-                    <span class="opt-label">Just exploring</span>
-                  </button>
-                </div>
-                <span class="inline-error" id="main-error-start_timing" data-error="start_timing" role="alert"></span>
-              </fieldset>
-            </div>
-
-            <!-- STEP 8: Decision Maker -->
-            <div class="form-step" data-step="8" id="main-step-8">
-              <fieldset class="step-fieldset">
-                <legend class="step-question">Are you the one who decides on marketing?</legend>
-                <div class="options-grid">
-                  <button type="button" class="btn-option" data-name="decision_maker" data-value="Yes">
-                    <span class="opt-label">Yes</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="decision_maker" data-value="Together with a partner">
-                    <span class="opt-label">Together with a partner</span>
-                  </button>
-                  <button type="button" class="btn-option" data-name="decision_maker" data-value="No, someone else decides">
-                    <span class="opt-label">No, someone else decides</span>
-                  </button>
-                </div>
-                <span class="inline-error" id="main-error-decision_maker" data-error="decision_maker" role="alert"></span>
-              </fieldset>
-            </div>
-
-            <!-- STEP 9: Contact Details & Submit -->
-            <div class="form-step" data-step="9" id="main-step-9">
-              <fieldset class="step-fieldset">
-                <legend class="step-question">Where should we send your free plan, <span class="js-lead-name">there</span>?</legend>
-                <div class="input-group">
-                  <label for="main-email" class="step-field-label">Email address <span class="optional-tag">(optional)</span></label>
-                  <input type="email" id="main-email" name="email" class="form-input" placeholder="you@business.com" inputmode="email" autocomplete="email">
-                  <span class="inline-error" id="main-error-email" data-error="email" role="alert"></span>
-                  <p class="field-note">We use your details only to contact you about this enquiry.</p>
-                </div>
-                <div class="input-group">
-                  <label for="main-website_or_instagram" class="step-field-label">Instagram page or website <span class="optional-tag">(optional)</span></label>
-                  <input type="text" id="main-website_or_instagram" name="website_or_instagram" class="form-input" placeholder="e.g. @yourbrand or yoursite.com" autocomplete="url">
-                </div>
-
-                <div class="submit-action-wrap">
-                  <button type="submit" class="btn btn-cta btn-submit" id="main-btn-submit">
-                    <span class="btn-text">Get My Free Plan</span>
-                    <span class="spinner" aria-hidden="true"></span>
-                  </button>
-                  <p class="submit-disclaimer">
-                    We'll call you within 1 working day. No spam, ever.
-                  </p>
-                </div>
-              </fieldset>
-            </div>
-
-          </form>
-
+          <div data-lead-capture-root="main"></div>
           <p class="form-trust-badge">
             <span class="form-trust-badge-icon" aria-hidden="true">✓</span>
             <span>We've helped <strong>432+ founders</strong> cut wasted ad spend and improve ROI.</span>
           </p>
-
         </div>
 
         <!-- Secondary WhatsApp Option -->
@@ -1518,9 +1061,9 @@ If you need a complete website, we can build that too. Landing pages and full we
 
       <div class="footer-brand">
         <div class="footer-logo-line">
-          <img src="assets/logo-white.png" alt="Aarambh Agency Logo" class="footer-logo-img" width="32" height="26" onerror="this.style.display='none'">
-          <span class="brand-name">Aarambh<span class="brand-accent">Agency</span></span>
+          <img class="brand-logo-footer" data-brand-asset="full-logo-parchment" src="assets/brand/logos/aarambh-logo-full-light.svg" alt="Aarambh Marketing Agency" width="176" height="122">
         </div>
+        <p class="brand-tagline footer-tagline">Every big story has an Aarambh.</p>
         <p class="footer-copy">© 2026 Aarambh Agency · India</p>
         <p class="footer-privacy">
           <a href="privacy.html" class="footer-link">Privacy Policy</a>
@@ -1585,13 +1128,16 @@ If you need a complete website, we can build that too. Landing pages and full we
     <div class="lightbox-backdrop" id="lightbox-backdrop"></div>
     <div class="lightbox-dialog">
       <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close preview">✕</button>
-      <div class="lightbox-body" id="lightbox-body"></div>
+      <div class="lightbox-body" data-lenis-prevent id="lightbox-body"></div>
       <div class="lightbox-caption" id="lightbox-caption"></div>
     </div>
   </div>
 
+  <!-- Page scrolling is independent of the form bundle. -->
+  <script src="assets/page-scroll.js?v=brand-2026" defer></script>
   <!-- Vanilla JavaScript -->
-  <script src="script.js?v=6"></script>
+  <script src="script.js?v=brand-2026"></script>
+  <script type="module" src="assets/lead-form.js?v=form-progress-2026"></script>
   <script src="src/components/RecentBookingsNotification.js?v=2" defer></script>
 </body>
 </html>

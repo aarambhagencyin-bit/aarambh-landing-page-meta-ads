@@ -1,0 +1,260 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+
+const base = process.env.PREVIEW_URL || 'http://127.0.0.1:3000';
+const output = 'output/brand-review';
+const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+let browser;
+
+before(async () => {
+  mkdirSync(output, { recursive: true });
+  browser = await chromium.launch({
+    executablePath: process.env.BROWSER_EXECUTABLE || (existsSync(chrome) ? chrome : undefined)
+  });
+});
+after(async () => { await browser?.close(); });
+
+async function freshPage(options = {}) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, ...options });
+  const submissions = [];
+  await context.route('**/*', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin === base && url.pathname === '/api/lead') {
+      const payload = request.postDataJSON();
+      submissions.push(payload);
+      return route.fulfill({ json: {
+        lead_id: 'browser-test-lead', lead_session_id: payload.lead_session_id,
+        saved_revision: payload.revision, status: payload.status
+      } });
+    }
+    if (url.hostname === 'api.ipify.org') return route.fulfill({ json: { ip: '192.0.2.1' } });
+    if (url.origin === base || ['fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname)) return route.continue();
+    // No analytics, third-party services, or real CRM writes during browser tests.
+    return route.fulfill({ status: 200, body: '', contentType: 'text/plain' });
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(12000);
+  const errors = [];
+  const missing = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('response', (response) => {
+    if (response.url().startsWith(base) && response.status() >= 400) missing.push(`${response.status()} ${response.url()}`);
+  });
+  return { context, page, submissions, errors, missing };
+}
+
+for (const width of [360, 390, 768, 1440]) {
+  test(`all three pages fit at ${width}px and load their assets`, async () => {
+    const { context, page, errors, missing } = await freshPage({
+      viewport: { width, height: 900 }, hasTouch: width < 768, isMobile: width < 768
+    });
+    try {
+      for (const file of ['index.html', 'thank-you.html', 'privacy.html']) {
+        await page.goto(`${base}/${file}`);
+        await page.evaluate(() => document.fonts.ready);
+        assert.equal(await page.locator('h1').count(), 1);
+        assert.ok(await page.locator('.brand-tagline').count());
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        assert.equal(await page.locator('img[src*="logo.png"], img[src*="logo-white.png"]').count(), 0);
+        assert.equal(await page.locator('.brand-placeholder').count(), 0);
+        const logos = await page.locator('img[src^="assets/brand/logos/"]').evaluateAll((images) =>
+          images.map((image) => ({ loaded: image.complete && image.naturalWidth > 0, width: image.getBoundingClientRect().width })));
+        assert.ok(logos.length >= 2);
+        assert.ok(logos.every((logo) => logo.loaded && logo.width >= 120));
+        assert.equal(await page.locator('link[rel="manifest"]').getAttribute('href'), '/site.webmanifest');
+        await page.screenshot({ path: `${output}/${file.replace('.html', '')}-${width}.png`, fullPage: file !== 'index.html', animations: 'disabled' });
+      }
+      assert.deepEqual(errors, []);
+      assert.deepEqual(missing, []);
+    } finally { await context.close(); }
+  });
+}
+
+test('wheel smoothing, CTA completion, interruption, and native keyboard navigation', async () => {
+  const { context, page, errors } = await freshPage();
+  try {
+    await page.goto(`${base}/?utm_source=meta&fbclid=browser-test`);
+    await page.waitForFunction(() => document.documentElement.classList.contains('lenis'));
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    await page.mouse.move(600, 500);
+    await page.mouse.wheel(0, 900);
+    await page.waitForFunction(() => scrollY > 20 && document.documentElement.classList.contains('lenis-smooth'));
+    await page.waitForFunction(() => scrollY > 850);
+    await page.locator('#header-cta-btn').click();
+    await page.waitForFunction(() => document.activeElement?.id === 'top-full-name');
+    const gap = await page.evaluate(() => document.getElementById('form-top').getBoundingClientRect().top - document.querySelector('.site-header').getBoundingClientRect().bottom);
+    assert.ok(gap >= 8 && gap < 20, `form clears header: ${gap}`);
+    await page.mouse.wheel(0, 2000);
+    await page.waitForFunction(() => scrollY > 1500);
+    await page.locator('#header-cta-btn').click();
+    await page.mouse.wheel(0, 500);
+    await page.waitForTimeout(900);
+    assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'top-full-name');
+    await page.mouse.click(8, 200);
+    const before = await page.evaluate(() => scrollY);
+    await page.keyboard.press('PageDown');
+    await page.waitForFunction((before) => scrollY > before + 40, before);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('reduced motion updates live and media dialogs stop background scrolling', async () => {
+  const { context, page } = await freshPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(base);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.locator('#header-cta-btn').click();
+    await page.waitForFunction(() => document.activeElement?.id === 'top-full-name');
+    await page.locator('.client-proof-zoom-btn').click();
+    await page.waitForFunction(() => document.documentElement.classList.contains('lenis-stopped'));
+    const before = await page.evaluate(() => scrollY);
+    await page.mouse.move(30, 100);
+    await page.mouse.wheel(0, 400);
+    await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => scrollY), before);
+    const innerBefore = await page.locator('.lightbox-body').evaluate((el) => el.scrollLeft);
+    await page.mouse.move(200, 400);
+    await page.mouse.wheel(-200, 0);
+    await page.waitForTimeout(200);
+    assert.notEqual(await page.locator('.lightbox-body').evaluate((el) => el.scrollLeft), innerBefore);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.documentElement.classList.contains('lenis-stopped'));
+    assert.equal(await page.locator('#lightbox-modal').isVisible(), false);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.mouse.move(30, 400);
+    await page.mouse.wheel(0, 300);
+    await page.waitForFunction(() => document.documentElement.classList.contains('lenis-smooth'));
+  } finally { await context.close(); }
+});
+
+test('native touch gestures and horizontal carousels remain usable', async () => {
+  const { context, page } = await freshPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    await page.goto(base);
+    const session = await context.newCDPSession(page);
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 650 }] });
+    for (const y of [600, 500, 400, 300, 200]) {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 100, y }] });
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForFunction(() => scrollY > 100);
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('lenis-smooth')), false);
+    const track = page.locator('#carousel-reels');
+    await track.scrollIntoViewIfNeeded();
+    const rect = await track.boundingBox();
+    const y = Math.min(rect.y + rect.height / 2, 700);
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 310, y }] });
+    for (const x of [280, 230, 180, 130, 60]) {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForFunction(() => document.getElementById('carousel-reels').scrollLeft > 100);
+  } finally { await context.close(); }
+});
+
+for (const { skip, location } of [{ skip: false, location: 'top' }, { skip: true, location: 'top' }, { skip: false, location: 'main' }]) {
+  test(`form validates, saves both revisions, and redirects (${location}, ${skip ? 'skip optional answers' : 'complete answers'})`, async () => {
+    const { context, page, submissions, errors } = await freshPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    try {
+      await page.goto(base);
+      await page.mouse.move(100, 400);
+      await page.mouse.wheel(0, 80);
+      const top = page.locator(`[data-lead-capture-root="${location}"]`);
+      const progress = top.getByRole('progressbar', { name: 'Form details answered' });
+      assert.equal(await progress.getAttribute('aria-valuenow'), '0');
+      await top.getByRole('button', { name: 'Continue' }).click();
+      assert.ok(await top.getByRole('alert').isVisible());
+      await top.locator('input[name="fullName"]').fill('Browser Review');
+      await top.locator('input[name="phone"]').fill('9876543210');
+      assert.equal(await progress.getAttribute('aria-valuenow'), '29');
+      await top.getByRole('button', { name: 'Continue' }).click();
+      await top.locator('select').waitFor();
+      assert.equal(await progress.getAttribute('aria-valuenow'), '29');
+      assert.ok(await top.getByText("Don't miss the chance to get specific advice.").isVisible());
+      await page.screenshot({ path: `${output}/form-step-two-${skip ? 'skip' : 'complete'}.png`, fullPage: false, animations: 'disabled' });
+      if (!skip) {
+        await top.locator('select').selectOption({ index: 1 });
+        await top.locator('.btn-option').first().click();
+        await top.getByRole('group', { name: 'How soon do you want to start?' }).locator('.btn-option').first().click();
+        await top.locator(`#${location}-website`).fill('example.test');
+        await top.locator(`#${location}-instagram`).fill('example');
+        assert.equal(await progress.getAttribute('aria-valuenow'), '100');
+        assert.ok(await top.getByText('Ready to send', { exact: false }).isVisible());
+        await top.getByRole('button', { name: 'Get My Free Plan', exact: true }).click();
+      } else {
+        await top.getByRole('button', { name: 'Skip & Finish' }).click();
+      }
+      await page.waitForURL('**/thank-you.html?**');
+      assert.equal(submissions.length, 2);
+      assert.deepEqual(submissions.map((p) => p.revision), [1, 2]);
+      assert.equal(submissions[0].lead_session_id, submissions[1].lead_session_id);
+      assert.equal(submissions[0].form_location, location);
+      assert.equal(submissions[1].answers.length, skip ? 0 : 5);
+      assert.equal(new URL(page.url()).searchParams.get('delivery'), 'received');
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+}
+
+test('anchors fall back to native scrolling when the smoothing bundle is unavailable', async () => {
+  const { context, page } = await freshPage({ reducedMotion: 'reduce' });
+  try {
+    await page.route('**/assets/page-scroll.js*', (route) => route.abort());
+    await page.goto(base);
+    await page.mouse.move(600, 500);
+    await page.mouse.wheel(0, 1500);
+    await page.waitForFunction(() => scrollY > 1000);
+    await page.locator('#header-cta-btn').click();
+    await page.waitForFunction(() => Math.abs(document.getElementById('form-top').getBoundingClientRect().top - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)) < 20);
+  } finally { await context.close(); }
+});
+
+test('view animations reveal once, preserve keyboard visibility, and respect reduced motion', async () => {
+  const { context, page } = await freshPage();
+  try {
+    await page.goto(base);
+    const card = page.locator('.service-card').first();
+    await page.waitForFunction(() => document.querySelector('.service-card').classList.contains('reveal-on-view'));
+    assert.equal(await card.evaluate((el) => el.classList.contains('is-visible')), false);
+    await page.mouse.move(600, 500);
+    await page.mouse.wheel(0, 80);
+    // Use the actual wheel path under test; a native programmatic scroll can
+    // be superseded by the unfinished wheel animation from the previous frame.
+    const distance = await card.evaluate((el) => el.getBoundingClientRect().top - 200);
+    await page.mouse.wheel(0, distance);
+    await page.waitForFunction(() => document.querySelector('.service-card').classList.contains('is-visible'));
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.service-card')).opacity === '1');
+    await page.screenshot({ path: `${output}/services-reveal-desktop.png`, animations: 'disabled' });
+    await page.locator('#header-cta-btn').click();
+    await page.waitForFunction(() => document.activeElement?.id === 'top-full-name');
+    assert.equal(await card.evaluate((el) => el.classList.contains('is-visible')), true);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForFunction(() => document.querySelectorAll('.reveal-on-view:not(.is-visible)').length === 0);
+    assert.equal(await page.locator('.reveal-on-view:not(.is-visible)').count(), 0);
+    assert.equal(await card.evaluate((el) => getComputedStyle(el).transform), 'none');
+  } finally { await context.close(); }
+});
+
+
+test('favicon fallbacks, manifest icons and supplied sharing image are served correctly', async () => {
+  const { context, page } = await freshPage();
+  try {
+    const manifest = await page.request.get(`${base}/site.webmanifest`);
+    assert.equal(manifest.status(), 200);
+    assert.match(manifest.headers()['content-type'], /application\/manifest\+json/);
+    const data = await manifest.json();
+    for (const icon of data.icons) {
+      const response = await page.request.get(new URL(icon.src, base).href);
+      assert.equal(response.status(), 200);
+      assert.match(response.headers()['content-type'], /image\/png/);
+    }
+    for (const [path, type] of [['/favicon.svg', 'image/svg+xml'], ['/favicon.ico', 'image/x-icon'], ['/favicon-32x32.png', 'image/png'], ['/favicon-16x16.png', 'image/png'], ['/apple-touch-icon.png', 'image/png'], ['/assets/brand/og-image.jpg', 'image/jpeg']]) {
+      const response = await page.request.get(`${base}${path}`);
+      assert.equal(response.status(), 200, path);
+      assert.ok(response.headers()['content-type'].startsWith(type), path);
+    }
+  } finally { await context.close(); }
+});

@@ -1,0 +1,269 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const leadHandler = require('../api/lead.js');
+
+const sessionId = '11111111-1111-4111-8111-111111111111';
+const step1EventId = '22222222-2222-4222-8222-222222222222';
+const qualifiedEventId = '33333333-3333-4333-8333-333333333333';
+const base = {
+  schema_version: 2,
+  form_id: 'meta_ads_landing', form_version: '1',
+  lead_session_id: sessionId, revision: 1, status: 'partial', step_id: 'contact',
+  submitted_at: '2026-12-19T00:00:00.000Z',
+  contact: { full_name: 'Ramesh Patel', phone_e164: '+919876543210' },
+  answers: [],
+  scoring: { lead_score: 100, lead_tier: 'Tier A - Hot SQL', is_qualified: true },
+  meta_capi_data: {
+    step1_lead_event_id: step1EventId, step2_qualified_event_id: null,
+    fbclid: null, fbc: null, fbp: null, client_ip_address: null,
+    client_user_agent: 'test', event_source_url: 'https://example.test/'
+  },
+  utms: {
+    utm_source: null, utm_medium: null, utm_campaign: null, utm_content: null,
+    utm_term: null, ad_id: null, adset_id: null, campaign_id: null
+  }
+};
+
+function response() {
+  return {
+    statusCode: 200, headers: {},
+    setHeader(name, value) { this.headers[name] = value; },
+    status(code) { this.statusCode = code; return this; },
+    json(value) { this.body = value; return this; }
+  };
+}
+
+async function submit(body) {
+  const res = response();
+  await leadHandler({ method: 'POST', body, headers: {} }, res);
+  return res;
+}
+
+function upsertEnvironment() {
+  process.env.CRM_LEAD_UPSERT_URL = 'https://crm.example.test/upsert';
+  process.env.CRM_WEBHOOK_TOKEN = 'test-only-token';
+}
+
+function crmReceipt(lead, statusCode = 200) {
+  return {
+    ok: true, status: statusCode,
+    json: async () => ({
+      lead_id: 'crm-123', lead_session_id: lead.lead_session_id,
+      saved_revision: lead.revision, status: lead.status
+    })
+  };
+}
+
+const tierAAnswers = [
+  { question_id: 'business_category', label: 'Category', type: 'single_select',
+    value: 'healthcare', display_value: 'Clinic / Doctor / Healthcare' },
+  { question_id: 'pain_point', label: 'Challenge', type: 'single_select',
+    value: 'poor_lead_quality', display_value: 'Getting cheap leads that don\'t pick up or convert' },
+  { question_id: 'start_timeline', label: 'Timeline', type: 'single_select',
+    value: 'within_7_days', display_value: 'Immediately (Within 7 days)' },
+  { question_id: 'website', label: 'Website', type: 'url',
+    value: 'https://example.test/', display_value: 'https://example.test/' },
+  { question_id: 'instagram', label: 'Instagram', type: 'text',
+    value: '@example', display_value: '@example' }
+];
+
+test('versioned partial lead forwards a stable idempotency key and returns the CRM receipt', async () => {
+  upsertEnvironment();
+  const calls = [];
+  global.fetch = async (url, options) => {
+    const lead = JSON.parse(options.body);
+    calls.push({ url, options, lead });
+    return crmReceipt(lead, 201);
+  };
+  const first = await submit(base);
+  const retry = await submit(base);
+  assert.equal(first.statusCode, 201);
+  assert.deepEqual(first.body, {
+    lead_id: 'crm-123', lead_session_id: sessionId, saved_revision: 1, status: 'partial'
+  });
+  assert.deepEqual(retry.body, first.body);
+  assert.equal(calls[0].url, process.env.CRM_LEAD_UPSERT_URL);
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer test-only-token');
+  assert.equal(calls[0].options.headers['Idempotency-Key'], calls[1].options.headers['Idempotency-Key']);
+  assert.equal(calls[0].lead.scoring.lead_score, 15);
+  assert.equal(calls[0].lead.qualification, undefined);
+});
+
+test('completed snapshot keeps session ID, changes key, and recomputes Tier A score', async () => {
+  upsertEnvironment();
+  const calls = [];
+  global.fetch = async (url, options) => {
+    const lead = JSON.parse(options.body);
+    calls.push({ lead, key: options.headers['Idempotency-Key'] });
+    return crmReceipt(lead);
+  };
+  await submit(base);
+  const completed = {
+    ...base, revision: 2, status: 'complete', step_id: 'qualification',
+    answers: tierAAnswers,
+    meta_capi_data: { ...base.meta_capi_data, step2_qualified_event_id: qualifiedEventId },
+    scoring: { lead_score: 0, lead_tier: 'Tier C - Low Intent', is_qualified: false }
+  };
+  const res = await submit(completed);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body, {
+    lead_id: 'crm-123', lead_session_id: sessionId, saved_revision: 2, status: 'complete'
+  });
+  assert.equal(calls[1].lead.lead_session_id, sessionId);
+  assert.notEqual(calls[0].key, calls[1].key);
+  assert.deepEqual(calls[1].lead.scoring, {
+    lead_score: 100, lead_tier: 'Tier A - Hot SQL', is_qualified: true
+  });
+  assert.equal(calls[1].lead.answers[0].label, 'Business category');
+  assert.equal(calls[1].lead.meta_capi_data.step2_qualified_event_id, qualifiedEventId);
+});
+
+test('another form can send flexible answer snapshots without claiming an unverified score', async () => {
+  upsertEnvironment();
+  let forwarded;
+  global.fetch = async (url, options) => {
+    forwarded = JSON.parse(options.body);
+    return crmReceipt(forwarded);
+  };
+  const other = {
+    ...base, form_id: 'second_form', form_version: '2026.1', revision: 3,
+    status: 'partial', step_id: 'preferences',
+    answers: [
+      { question_id: 'budget', label: 'Monthly budget', type: 'number', value: 50000, display_value: '₹50,000' },
+      { question_id: 'channels', label: 'Channels', type: 'multi_select',
+        value: ['meta', 'google'], display_value: ['Meta', 'Google'] }
+    ],
+    scoring: { lead_score: 100, lead_tier: 'Tier A - Hot SQL', is_qualified: true }
+  };
+  const res = await submit(other);
+  assert.equal(res.statusCode, 200);
+  assert.equal(forwarded.form_id, 'second_form');
+  assert.equal(forwarded.revision, 3);
+  assert.equal(forwarded.answers.length, 2);
+  assert.equal(forwarded.scoring, null);
+});
+
+test('invalid answer IDs and invalid CRM receipts fail with JSON errors', async () => {
+  upsertEnvironment();
+  let calls = 0;
+  global.fetch = async () => { calls++; return { ok: true, status: 200, json: async () => ({ ok: true }) }; };
+  const duplicateAnswers = [tierAAnswers[0], tierAAnswers[0]];
+  const invalid = await submit({ ...base, revision: 2, status: 'complete',
+    step_id: 'qualification', answers: duplicateAnswers });
+  assert.equal(invalid.statusCode, 422);
+  assert.equal(invalid.body.error.code, 'INVALID_SUBMISSION');
+  assert.equal(calls, 0);
+  const malformedReceipt = await submit(base);
+  assert.equal(malformedReceipt.statusCode, 502);
+  assert.equal(malformedReceipt.body.error.code, 'INVALID_CRM_RECEIPT');
+});
+
+test('legacy create route remains available and completed answers never fall back to create', async () => {
+  delete process.env.CRM_LEAD_UPSERT_URL;
+  process.env.CRM_CREATE_WEBHOOK_URL = 'https://crm.example.test/create';
+  delete process.env.CRM_STEP2_UPDATE_URL;
+  process.env.CRM_WEBHOOK_TOKEN = 'test-only-token';
+  const calls = [];
+  global.fetch = async (url, options) => {
+    calls.push({ url, lead: JSON.parse(options.body) });
+    return { ok: true, status: 200 };
+  };
+  const partial = await submit(base);
+  assert.equal(partial.statusCode, 200);
+  assert.deepEqual(partial.body, { legacy: true });
+  assert.equal(calls[0].url, process.env.CRM_CREATE_WEBHOOK_URL);
+  assert.equal(calls[0].lead.submission_stage, 'step_1_partial');
+  assert.equal(calls[0].lead.contact.phone_e164, '919876543210');
+  const complete = await submit({ ...base, revision: 2, status: 'complete',
+    step_id: 'qualification', answers: tierAAnswers,
+    meta_capi_data: { ...base.meta_capi_data, step2_qualified_event_id: qualifiedEventId } });
+  assert.equal(complete.statusCode, 503);
+  assert.equal(calls.length, 1);
+});
+
+function sheetsEnvironment() {
+  delete process.env.CRM_LEAD_UPSERT_URL;
+  delete process.env.CRM_CREATE_WEBHOOK_URL;
+  delete process.env.CRM_WEBHOOK_TOKEN;
+  process.env.APPS_SCRIPT_URL = 'https://script.google.com/macros/s/test-only/exec';
+}
+
+test('existing Apps Script setting saves contact and complete answers with the original flat fields', async () => {
+  sheetsEnvironment();
+  const calls = [];
+  global.fetch = async (url, options) => {
+    calls.push({ url, options, body: JSON.parse(options.body) });
+    return { ok: true, text: async () => 'ok\n' };
+  };
+  const partial = await submit({ ...base, form_location: 'main' });
+  const complete = await submit({ ...base, form_location: 'main', revision: 2,
+    status: 'complete', step_id: 'qualification', answers: tierAAnswers,
+    meta_capi_data: { ...base.meta_capi_data, step2_qualified_event_id: qualifiedEventId } });
+  assert.equal(partial.statusCode, 200);
+  assert.equal(complete.statusCode, 200);
+  assert.deepEqual(complete.body, { legacy: true });
+  assert.equal(calls.length, 2);
+  for (const call of calls) {
+    assert.equal(call.url, process.env.APPS_SCRIPT_URL);
+    assert.equal(call.options.redirect, 'follow');
+    assert.equal(call.options.headers['Content-Type'], 'text/plain;charset=utf-8');
+    assert.equal(call.body.lead_id, sessionId);
+    assert.equal(call.body.event_id, step1EventId);
+    assert.equal(call.body.whatsapp_number, '+919876543210');
+    assert.equal(call.body.full_name, 'Ramesh Patel');
+    assert.equal(call.body.form_location, 'main');
+  }
+  assert.equal(calls[0].body.lead_stage, 'partial');
+  assert.equal(calls[1].body.lead_stage, 'complete');
+  assert.equal(calls[1].body.business_type, 'Clinic / Doctor / Healthcare');
+  assert.equal(calls[1].body.ads_situation, "Getting cheap leads that don't pick up or convert");
+  assert.equal(calls[1].body.start_timing, 'Immediately (Within 7 days)');
+  assert.equal(calls[1].body.website_or_instagram, 'https://example.test/ · @example');
+  assert.equal(calls[1].body.lead_score, 100);
+});
+
+test('cached old forms keep forwarding unchanged to Apps Script with server-derived IP', async () => {
+  sheetsEnvironment();
+  let forwarded;
+  global.fetch = async (url, options) => {
+    forwarded = JSON.parse(options.body);
+    return { ok: true, text: async () => 'ignored' };
+  };
+  const original = { full_name: 'Ramesh Patel', whatsapp_number: '+919876543210',
+    lead_id: 'pl_old', event_id: 'lead_old', lead_stage: 'complete',
+    business_name_city: 'Example Ahmedabad', ad_budget: '₹30,000–₹50,000', external_id: 'existing-pixel-id' };
+  const res = response();
+  await leadHandler({ method: 'POST', body: JSON.stringify(original),
+    headers: { 'x-forwarded-for': '192.0.2.1, 192.0.2.2' } }, res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(forwarded, { ...original, client_ip: '192.0.2.1' });
+});
+
+test('Apps Script errors and unrecognized acknowledgements never claim successful delivery', async () => {
+  sheetsEnvironment();
+  for (const upstream of [
+    { ok: false, text: async () => 'ok' },
+    { ok: true, text: async () => '<html>Sign in</html>' }
+  ]) {
+    global.fetch = async () => upstream;
+    assert.equal((await submit(base)).statusCode, 502);
+  }
+  global.fetch = async () => { throw new Error('offline'); };
+  assert.equal((await submit(base)).body.error.code, 'SHEETS_UNAVAILABLE');
+});
+
+test('explicit CRM upsert retains precedence over an existing Apps Script setting', async () => {
+  sheetsEnvironment();
+  upsertEnvironment();
+  let called;
+  global.fetch = async (url, options) => {
+    called = url;
+    return crmReceipt(JSON.parse(options.body));
+  };
+  assert.equal((await submit(base)).statusCode, 200);
+  assert.equal(called, process.env.CRM_LEAD_UPSERT_URL);
+  delete process.env.APPS_SCRIPT_URL;
+});

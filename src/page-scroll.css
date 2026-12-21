@@ -1,0 +1,2 @@
+/* Prevent browser smooth scrolling from competing with the animation loop. */
+html.lenis.lenis-smooth { scroll-behavior: auto !important; }
