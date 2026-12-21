@@ -33,6 +33,7 @@ test('health reports Sheets precedence over legacy CRM, and upsert precedence ov
   assert.equal(status.completion_route_configured, true);
   status = await health({ ...environment, CRM_LEAD_UPSERT_URL: 'https://private-crm.example/upsert' });
   assert.equal(status.destination, 'crm_upsert');
+  assert.equal(status.google_sheets_also_configured, true);
 });
 test('health reports absent configuration and missing CRM credentials without claiming readiness', async () => {
   let status = await health({});

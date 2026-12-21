@@ -26,6 +26,13 @@ export type FormSubmission = {
   status: 'partial' | 'complete';
   step_id: string;
   submitted_at: string;
+  landing_page_url: string;
+  referrer_url: string | null;
+  visitor_context?: {
+    client_ip_address: string | null;
+    client_user_agent: string;
+    signature: string;
+  };
   contact: { full_name: string; phone_e164: string };
   answers: FormAnswer[];
   scoring: {
@@ -108,6 +115,8 @@ function buildSnapshot(input: LeadInput, formVersion: string, revision: number,
     status,
     step_id: stepId,
     submitted_at: new Date().toISOString(),
+    landing_page_url: input.meta.event_source_url,
+    referrer_url: input.meta.referrer_url,
     contact: {
       full_name: input.fullName.trim(),
       phone_e164: `+91${input.phone}`

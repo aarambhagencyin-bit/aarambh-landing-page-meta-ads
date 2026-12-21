@@ -123,7 +123,8 @@ test('failed webhook is retried once, queued, and replayed later', async () => {
     revision: 1, status: 'partial'
   };
   let calls = 0;
-  globalThis.fetch = async () => {
+  globalThis.fetch = async (url) => {
+    if (url.includes('visitor-context')) return { ok: true, json: async () => ({ required: false }) };
     calls++;
     assert.equal(JSON.parse(store.get('aarambh_pending_crm_webhooks')).length, 1);
     throw new Error('offline');
@@ -134,6 +135,7 @@ test('failed webhook is retried once, queued, and replayed later', async () => {
   assert.equal(JSON.parse(store.get('aarambh_pending_crm_webhooks')).length, 1);
 
   globalThis.fetch = async (url, options) => {
+    if (url.includes('visitor-context')) return { ok: true, json: async () => ({ required: false }) };
     calls++;
     assert.equal(url, '/api/lead');
     assert.equal(options.mode, 'same-origin');
@@ -159,15 +161,50 @@ test('a delivered full snapshot clears older queued revisions for that lead', as
     schema_version: 2, form_id: 'meta_ads_landing', lead_session_id: 'session-2',
     revision: 1, status: 'partial'
   };
-  globalThis.fetch = async () => { throw new Error('offline'); };
+  globalThis.fetch = async (url) => {
+    if (url.includes('visitor-context')) return { ok: true, json: async () => ({ required: false }) };
+    throw new Error('offline');
+  };
   await webhook.sendWebhook(partial);
   const complete = { ...partial, revision: 2, status: 'complete' };
-  globalThis.fetch = async () => ({ ok: true, json: async () => ({
-    lead_id: 'crm-2', lead_session_id: 'session-2', saved_revision: 2, status: 'complete'
-  }) });
+  globalThis.fetch = async (url) => url.includes('visitor-context')
+    ? { ok: true, json: async () => ({ required: false }) }
+    : { ok: true, json: async () => ({
+      lead_id: 'crm-2', lead_session_id: 'session-2', saved_revision: 2, status: 'complete'
+    }) };
   const result = await webhook.sendWebhook(complete);
   assert.equal(result.receipt.lead_id, 'crm-2');
   assert.deepEqual(JSON.parse(store.get('aarambh_pending_crm_webhooks')), []);
+});
+
+test('network retry reuses the original timestamp and signed visitor context', async () => {
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (key) => store.get(key) || null,
+    setItem: (key, value) => { store.set(key, value); }
+  };
+  const payload = { schema_version: 2, form_id: 'meta_ads_landing',
+    lead_session_id: 'session-retry', revision: 1, status: 'partial',
+    submitted_at: '2026-12-21T10:00:00.000Z' };
+  const bodies = [];
+  globalThis.fetch = async (url, options) => {
+    if (url.includes('visitor-context')) return { ok: true, json: async () => ({
+      required: true, context: { client_ip_address: '203.0.113.10',
+        client_user_agent: 'Test browser', signature: 'server-signature' }
+    }) };
+    bodies.push(options.body);
+    throw new Error('offline');
+  };
+  const first = await webhook.sendWebhook(payload);
+  assert.equal(first.queued, true);
+  assert.equal(bodies.length, 2);
+  assert.equal(bodies[0], bodies[1]);
+  const second = await webhook.sendWebhook(payload);
+  assert.equal(second.queued, true);
+  assert.equal(bodies.length, 4);
+  assert.ok(bodies.every((body) => body === bodies[0]));
+  assert.equal(JSON.parse(bodies[0]).submitted_at, payload.submitted_at);
+  assert.equal(JSON.parse(store.get('aarambh_pending_crm_webhooks')).length, 1);
 });
 
 test('both submit outcomes redirect to the existing thank-you page with accurate status', () => {

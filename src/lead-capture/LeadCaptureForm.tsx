@@ -3,7 +3,7 @@ import {
   BUSINESS_CATEGORIES, PAIN_POINTS, START_TIMELINES,
   calculateLeadScore, normaliseIndianPhone, type Qualification
 } from './leadScoring';
-import { captureMetaTracking, fetchClientIp, fireStep1LeadEvent, type MetaTracking } from './metaTracking';
+import { captureMetaTracking, fireStep1LeadEvent, type MetaTracking } from './metaTracking';
 import { flushPendingWebhooks, sendWebhook, type DeliveryResult } from './webhook';
 import { buildLeadPayload, type FormSubmission } from './payload';
 import { confirmationStatus, redirectToThankYou } from './confirmation';
@@ -68,11 +68,12 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [needsWhatsApp, setNeedsWhatsApp] = useState(false);
-  const [clientIp, setClientIp] = useState<string | null>(null);
   const tracking = useRef<MetaTracking | null>(null);
   const ids = useRef<SessionIds | null>(null);
   const browserLeadSent = useRef(false);
   const stepOneDelivery = useRef<Promise<DeliveryResult> | null>(null);
+  const stepOnePayload = useRef<FormSubmission | null>(null);
+  const stepTwoPayload = useRef<FormSubmission | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -85,8 +86,6 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
 
   useEffect(() => {
     tracking.current = captureMetaTracking();
-    setClientIp(tracking.current.client_ip_address);
-    void fetchClientIp().then(setClientIp);
     void flushPendingWebhooks();
     const onOnline = () => { void flushPendingWebhooks(); };
     window.addEventListener('online', onOnline);
@@ -101,7 +100,7 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
     if (!session) throw new Error('Lead session has not started');
     return { ...buildLeadPayload({
       stage, sessionId: session.session, step1EventId: session.step1Event,
-      qualifiedEventId, fullName, phone, qualification: answers, meta, clientIp
+      qualifiedEventId, fullName, phone, qualification: answers, meta, clientIp: null
     }), form_location: location };
   }
 
@@ -122,6 +121,7 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
       tracking.current = captureMetaTracking();
     }
     const payload = buildPayload('step_1_partial', EMPTY_QUALIFICATION, null);
+    stepOnePayload.current = payload;
     setStep(2);
     saveContactDetails(payload);
   }
@@ -135,6 +135,7 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
       setSavingStepOne(false);
       setNotice('');
       setNeedsWhatsApp(!result.delivered);
+      if (result.error) setError(result.error.message);
       if (result.delivered) confirmBrowserLead();
     });
   }
@@ -169,10 +170,28 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
     try {
       const stepOneResult = stepOneDelivery.current
         ? await stepOneDelivery.current : { delivered: false, queued: false };
-      const score = calculateLeadScore({ fullName, phone, qualification: answers });
-      const qualifiedEventId = score.lead_score >= 80 ? uuidV4() : null;
-      const payload = buildPayload('step_2_completed', answers, qualifiedEventId);
+      if (stepOneResult.error) {
+        setError(stepOneResult.error.message);
+        setNeedsWhatsApp(true);
+        return;
+      }
+      if (!stepOneResult.delivered) {
+        setError('Your contact details are still waiting to be saved. Please retry before finishing.');
+        setNeedsWhatsApp(true);
+        return;
+      }
+      if (!stepTwoPayload.current) {
+        const score = calculateLeadScore({ fullName, phone, qualification: answers });
+        const qualifiedEventId = score.lead_score >= 80 ? uuidV4() : null;
+        stepTwoPayload.current = buildPayload('step_2_completed', answers, qualifiedEventId);
+      }
+      const payload = stepTwoPayload.current;
       const stepTwoResult = await sendWebhook(payload);
+      if (stepTwoResult.error) {
+        setError(stepTwoResult.error.message);
+        setNeedsWhatsApp(true);
+        return;
+      }
       if (stepTwoResult.delivered) confirmBrowserLead();
       redirectToThankYou({
         status: confirmationStatus(stepOneResult, stepTwoResult),
@@ -304,8 +323,10 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
       {notice && <p className="mt-4 text-center text-sm form-muted" role="status" aria-live="polite">{notice}</p>}
       {needsWhatsApp && <div className="form-delivery-actions">
         <button className="btn btn-retry" type="button" disabled={busy || savingStepOne}
-          onClick={() => { if (!busy && !savingStepOne) saveContactDetails(buildPayload('step_1_partial', EMPTY_QUALIFICATION, null)); }}>
-          Retry saving contact details
+          onClick={() => { if (busy || savingStepOne) return;
+            if (stepTwoPayload.current) void finishLead(true);
+            else if (stepOnePayload.current) saveContactDetails(stepOnePayload.current); }}>
+          {stepTwoPayload.current ? 'Retry saving submitted details' : 'Retry saving contact details'}
         </button>
         <a className="btn btn-wa" href={whatsAppUrl} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
       </div>}

@@ -1,7 +1,6 @@
 import { isMetaAdVisit } from './adAttribution';
 
 const STORAGE_KEY = 'aarambh_form_meta_attribution';
-let clientIpRequest: Promise<string | null> | null = null;
 const UTM_KEYS = [
   'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
   'ad_id', 'adset_id', 'campaign_id'
@@ -17,6 +16,7 @@ export type MetaTracking = {
   client_ip_address: string | null;
   client_user_agent: string;
   event_source_url: string;
+  referrer_url: string | null;
   utms: Utms;
 };
 
@@ -59,35 +59,14 @@ export function captureMetaTracking(confirmedUtms?: Utms): MetaTracking {
     fbclid,
     fbc,
     fbp: eligible ? cookie('_fbp') : null,
-    client_ip_address: saved.client_ip_address || null,
+    client_ip_address: null,
     client_user_agent: navigator.userAgent,
     event_source_url: window.location.href,
+    referrer_url: document.referrer || null,
     utms
   };
   try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(tracking)); } catch { /* unavailable */ }
   return tracking;
-}
-
-export function fetchClientIp(): Promise<string | null> {
-  if (!clientIpRequest) {
-    clientIpRequest = (async () => {
-      try {
-        const response = await fetch('https://api.ipify.org?format=json', {
-          cache: 'no-store', signal: AbortSignal.timeout(4000)
-        });
-        if (!response.ok) return null;
-        const data = await response.json() as { ip?: unknown };
-        if (typeof data.ip !== 'string' || !data.ip.trim()) return null;
-        const saved = captureMetaTracking();
-        saved.client_ip_address = data.ip;
-        try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch { /* unavailable */ }
-        return data.ip;
-      } catch {
-        return null;
-      }
-    })();
-  }
-  return clientIpRequest;
 }
 
 export function fireStep1LeadEvent(eventId: string, tracking: MetaTracking): boolean {

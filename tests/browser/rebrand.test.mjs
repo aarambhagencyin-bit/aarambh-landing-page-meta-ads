@@ -29,6 +29,9 @@ async function freshPage(options = {}) {
       return route.fulfill({ json: { accepted: true } });
     }
     if (url.origin === base && url.pathname === '/api/lead') {
+      if (request.method() === 'GET' && url.searchParams.get('action') === 'visitor-context') {
+        return route.fulfill({ json: { required: false } });
+      }
       const payload = request.postDataJSON();
       submissions.push(payload);
       return route.fulfill({ json: {
@@ -422,6 +425,38 @@ for (const paid of [false, true]) test(`failed ${paid ? 'paid' : 'direct'} conta
     assert.ok(attempts.every((payload) => payload.status === 'partial'));
     assert.equal(await page.evaluate(() => (window.fbq?.queue || []).filter((event) => event[1] === 'Lead').length), paid ? 1 : 0);
     assert.equal(await form.getByRole('link', { name: 'Send on WhatsApp', exact: true }).count(), 0);
+  } finally { await context.close(); }
+});
+
+test('a rejected final snapshot stays visible and retries with the identical revision body', async () => {
+  const { context, page } = await freshPage({ reducedMotion: 'reduce' });
+  const finalBodies = [];
+  await page.route('**/api/lead', async (route) => {
+    const body = route.request().postData();
+    const payload = JSON.parse(body);
+    if (payload.revision === 2) finalBodies.push(body);
+    if (payload.revision === 2 && finalBodies.length === 1) {
+      return route.fulfill({ status: 409, json: { error: {
+        code: 'REVISION_CONFLICT', message: 'CRM revision conflict'
+      } } });
+    }
+    return route.fulfill({ json: { lead_id: 'retry-final',
+      lead_session_id: payload.lead_session_id, saved_revision: payload.revision, status: payload.status } });
+  });
+  try {
+    await page.goto(base);
+    const form = page.locator('[data-lead-capture-root="top"]');
+    await form.locator('input[name="fullName"]').fill('Final Retry Review');
+    await form.locator('input[name="phone"]').fill('9876543210');
+    await form.getByRole('button', { name: 'Continue', exact: true }).click();
+    await form.locator('.btn-submit:not(:disabled)').waitFor();
+    await form.getByRole('button', { name: 'Book My Free Call' }).click();
+    await form.getByText('CRM revision conflict').waitFor();
+    assert.equal(page.url().includes('thank-you.html'), false);
+    await form.getByRole('button', { name: 'Retry saving submitted details' }).click();
+    await page.waitForURL('**/thank-you.html?delivery=received');
+    assert.equal(finalBodies.length, 2);
+    assert.equal(finalBodies[0], finalBodies[1]);
   } finally { await context.close(); }
 });
 

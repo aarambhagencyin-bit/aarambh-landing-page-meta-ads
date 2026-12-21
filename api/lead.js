@@ -1,4 +1,5 @@
-const { createHash } = require('node:crypto');
+const { createHash, createHmac, timingSafeEqual } = require('node:crypto');
+const { isIP } = require('node:net');
 const {
   BUSINESS_CATEGORY_BY_ID, PAIN_POINT_BY_ID, START_TIMELINE_BY_ID, calculateLeadScore, isMetaAdVisit
 } = require('../server/lead-scoring.cjs');
@@ -30,6 +31,36 @@ function plainObject(value) {
 function optionalText(value, limit = 2048) {
   return typeof value === 'string' && value.trim()
     ? value.trim().slice(0, limit) : null;
+}
+
+function visitorIp(req) {
+  const forwarded = req.headers?.['x-forwarded-for'] || req.headers?.['x-real-ip'] || req.socket?.remoteAddress;
+  const value = String(Array.isArray(forwarded) ? forwarded[0] : forwarded || '').split(',')[0].trim();
+  return isIP(value) ? value : null;
+}
+
+function visitorContext(req) {
+  const context = {
+    client_ip_address: visitorIp(req),
+    client_user_agent: optionalText(req.headers?.['user-agent'], 512) || ''
+  };
+  return { ...context, signature: contextSignature(context) };
+}
+
+function contextSignature(context) {
+  return createHmac('sha256', process.env.CRM_WEBHOOK_TOKEN)
+    .update(JSON.stringify([context.client_ip_address, context.client_user_agent]))
+    .digest('hex');
+}
+
+function validVisitorContext(context) {
+  if (!plainObject(context) ||
+      !(context.client_ip_address === null || isIP(context.client_ip_address)) ||
+      typeof context.client_user_agent !== 'string' || context.client_user_agent.length > 512 ||
+      typeof context.signature !== 'string' || !/^[a-f0-9]{64}$/.test(context.signature) ||
+      !process.env.CRM_WEBHOOK_TOKEN) return false;
+  const expected = Buffer.from(contextSignature(context), 'hex');
+  return timingSafeEqual(expected, Buffer.from(context.signature, 'hex'));
 }
 
 function validAnswerValue(value) {
@@ -177,6 +208,8 @@ function normaliseSubmission(raw) {
     status: raw.status,
     step_id: raw.step_id,
     submitted_at: raw.submitted_at,
+    landing_page_url: tracking.meta_capi_data?.event_source_url || optionalText(raw.landing_page_url),
+    referrer_url: optionalText(raw.referrer_url),
     contact: { full_name: fullName, phone_e164: phone },
     answers,
     scoring: null,
@@ -264,7 +297,7 @@ function sheetsResponseKind(text, url = '') {
   return 'unexpected_response';
 }
 
-async function forwardToSheets(data, res) {
+async function postToSheets(data) {
   try {
     const upstream = await fetch(process.env.APPS_SCRIPT_URL, {
       method: 'POST',
@@ -275,13 +308,20 @@ async function forwardToSheets(data, res) {
     });
     const receipt = (await upstream.text()).trim();
     if (!upstream.ok || !['ok', 'ignored'].includes(receipt)) {
-      return res.status(502).json({ error: { code: 'SHEETS_REJECTED', message: 'The submission was not confirmed' },
-        diagnostic: { upstream_status: upstream.status || null, response_kind: sheetsResponseKind(receipt, upstream.url) } });
+      return { ok: false, code: 'SHEETS_REJECTED', message: 'The Google Sheets submission was not confirmed',
+        diagnostic: { upstream_status: upstream.status || null, response_kind: sheetsResponseKind(receipt, upstream.url) } };
     }
-    return res.status(200).json({ legacy: true });
+    return { ok: true };
   } catch {
-    return error(res, 502, 'SHEETS_UNAVAILABLE', 'The form connection is unavailable');
+    return { ok: false, code: 'SHEETS_UNAVAILABLE', message: 'The Google Sheets connection is unavailable' };
   }
+}
+
+async function forwardToSheets(data, res) {
+  const result = await postToSheets(data);
+  return result.ok ? res.status(200).json({ legacy: true }) : res.status(502).json({
+    error: { code: result.code, message: result.message }, ...(result.diagnostic ? { diagnostic: result.diagnostic } : {})
+  });
 }
 
 module.exports = async (req, res) => {
@@ -291,12 +331,13 @@ module.exports = async (req, res) => {
     // Configuration only: never contact upstreams, expose URLs/tokens, save a
     // test lead, send mail, or fire a conversion just to diagnose connectivity.
     const upsert = Boolean(process.env.CRM_LEAD_UPSERT_URL);
-    const sheets = !upsert && Boolean(process.env.APPS_SCRIPT_URL);
+    const sheets = Boolean(process.env.APPS_SCRIPT_URL);
     const crmToken = Boolean(process.env.CRM_WEBHOOK_TOKEN);
-    const partial = sheets || (crmToken && (upsert || Boolean(process.env.CRM_CREATE_WEBHOOK_URL)));
-    const complete = sheets || (crmToken && (upsert || Boolean(process.env.CRM_STEP2_UPDATE_URL)));
+    const partial = upsert ? crmToken : sheets || (crmToken && Boolean(process.env.CRM_CREATE_WEBHOOK_URL));
+    const complete = upsert ? crmToken : sheets || (crmToken && Boolean(process.env.CRM_STEP2_UPDATE_URL));
     const status = {
       destination: upsert ? 'crm_upsert' : sheets ? 'google_sheets' : process.env.CRM_CREATE_WEBHOOK_URL ? 'crm_legacy' : 'unconfigured',
+      google_sheets_also_configured: upsert && sheets,
       contact_route_configured: partial,
       completion_route_configured: complete,
       upstream_connectivity_verified: false
@@ -322,6 +363,12 @@ module.exports = async (req, res) => {
       }
     }
     return res.status(200).json(status);
+  }
+  if (req.method === 'GET' && action === 'visitor-context') {
+    if (!process.env.CRM_LEAD_UPSERT_URL || !process.env.CRM_WEBHOOK_TOKEN) {
+      return res.status(200).json({ required: false });
+    }
+    return res.status(200).json({ required: true, context: visitorContext(req) });
   }
   if (req.method !== 'POST') return error(res, 405, 'METHOD_NOT_ALLOWED', 'Use POST');
   let raw = req.body;
@@ -350,6 +397,16 @@ module.exports = async (req, res) => {
   }
   const lead = normaliseSubmission(raw);
   if (!lead) return error(res, 422, 'INVALID_SUBMISSION', 'Invalid lead submission');
+  if (raw.visitor_context != null && !validVisitorContext(raw.visitor_context)) {
+    return error(res, 422, 'INVALID_VISITOR_CONTEXT', 'Visitor context expired or invalid; please retry this form step');
+  }
+  if (lead.meta_capi_data) {
+    // A signed server-issued context freezes network identity across retries.
+    lead.meta_capi_data.client_ip_address = raw.visitor_context
+      ? raw.visitor_context.client_ip_address : visitorIp(req);
+    lead.meta_capi_data.client_user_agent = raw.visitor_context
+      ? raw.visitor_context.client_user_agent : optionalText(req.headers?.['user-agent'], 512) || '';
+  }
 
   const upsert = Boolean(process.env.CRM_LEAD_UPSERT_URL);
   // Retain the already-deployed Google Sheets integration for both revisions.
@@ -365,10 +422,8 @@ module.exports = async (req, res) => {
     return error(res, 503, 'CRM_ROUTE_UNAVAILABLE', 'CRM route is not configured');
   }
 
-  const idempotencyKey = createHash('sha256')
-    .update(upsert
-      ? `${lead.form_id}:${lead.lead_session_id}:${lead.revision}`
-      : `${lead.lead_session_id}:${lead.revision === 1 ? 'step_1_partial' : 'step_2_completed'}`)
+  const idempotencyKey = upsert ? `${lead.lead_session_id}:${lead.revision}` : createHash('sha256')
+    .update(`${lead.lead_session_id}:${lead.revision === 1 ? 'step_1_partial' : 'step_2_completed'}`)
     .digest('hex');
   try {
     const upstream = await fetch(url, {
@@ -384,11 +439,16 @@ module.exports = async (req, res) => {
       signal: AbortSignal.timeout(7000)
     });
     if (!upstream.ok) {
+      let detail;
+      try { detail = await upstream.json(); } catch { /* Use a safe fallback. */ }
       const status = upstream.status === 409 ? 409 :
-        upstream.status === 400 || upstream.status === 422 ? 422 : 502;
-      const code = status === 409 ? 'REVISION_CONFLICT' :
-        status === 422 ? 'CRM_REJECTED' : 'CRM_UNAVAILABLE';
-      return error(res, status, code, 'CRM did not accept the lead');
+        [400, 401, 403, 422].includes(upstream.status) ? upstream.status : 502;
+      const code = typeof detail?.error?.code === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(detail.error.code)
+        ? detail.error.code : status === 409 ? 'REVISION_CONFLICT' :
+          status === 422 || status === 400 ? 'CRM_REJECTED' : 'CRM_UNAVAILABLE';
+      const message = typeof detail?.error?.message === 'string' && detail.error.message.length <= 300
+        ? detail.error.message : 'CRM did not accept the lead';
+      return error(res, status, code, message);
     }
     if (legacy) return res.status(200).json({ legacy: true });
     let receipt;
@@ -399,6 +459,17 @@ module.exports = async (req, res) => {
         !['partial', 'complete'].includes(receipt.status) ||
         (lead.status === 'complete' && receipt.status !== 'complete')) {
       return error(res, 502, 'INVALID_CRM_RECEIPT', 'CRM returned an invalid receipt');
+    }
+    if (process.env.APPS_SCRIPT_URL && lead.form_id === 'meta_ads_landing') {
+      // Keep Sheets rows and owner emails, but let the CRM source own the
+      // server-side Meta event so two integrations cannot send it twice.
+      const sheetsResult = await postToSheets({
+        ...sheetsPayload(lead, req, raw.form_location), send_meta_events: false
+      });
+      if (!sheetsResult.ok) return res.status(502).json({
+        error: { code: sheetsResult.code, message: sheetsResult.message },
+        ...(sheetsResult.diagnostic ? { diagnostic: sheetsResult.diagnostic } : {})
+      });
     }
     return res.status(upstream.status === 201 ? 201 : 200).json({
       lead_id: receipt.lead_id,

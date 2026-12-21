@@ -88,9 +88,93 @@ test('versioned partial lead forwards a stable idempotency key and returns the C
   assert.deepEqual(retry.body, first.body);
   assert.equal(calls[0].url, process.env.CRM_LEAD_UPSERT_URL);
   assert.equal(calls[0].options.headers.Authorization, 'Bearer test-only-token');
+  assert.equal(calls[0].options.headers['Idempotency-Key'], `${sessionId}:1`);
   assert.equal(calls[0].options.headers['Idempotency-Key'], calls[1].options.headers['Idempotency-Key']);
+  assert.equal(calls[0].options.body, calls[1].options.body);
   assert.equal(calls[0].lead.scoring.lead_score, 15);
   assert.equal(calls[0].lead.qualification, undefined);
+});
+
+test('signed server visitor context keeps CRM body identical when request IP changes', async () => {
+  upsertEnvironment();
+  const contextResponse = response();
+  await leadHandler({ method: 'GET', url: '/api/lead?action=visitor-context',
+    headers: { 'x-forwarded-for': '203.0.113.10', 'user-agent': 'Original browser' } }, contextResponse);
+  assert.equal(contextResponse.statusCode, 200);
+  assert.equal(contextResponse.body.required, true);
+  const payload = { ...base, referrer_url: 'https://facebook.com/',
+    visitor_context: contextResponse.body.context };
+  const calls = [];
+  global.fetch = async (_url, options) => {
+    calls.push(options.body);
+    return crmReceipt(JSON.parse(options.body), calls.length === 1 ? 201 : 200);
+  };
+  for (const ip of ['203.0.113.10', '198.51.100.77']) {
+    const res = response();
+    await leadHandler({ method: 'POST', body: payload,
+      headers: { 'x-forwarded-for': ip, 'user-agent': 'Changed browser' } }, res);
+    assert.equal(res.body.lead_id, 'crm-123');
+  }
+  assert.equal(calls[0], calls[1]);
+  const saved = JSON.parse(calls[0]);
+  assert.equal(saved.meta_capi_data.client_ip_address, '203.0.113.10');
+  assert.equal(saved.meta_capi_data.client_user_agent, 'Original browser');
+  assert.equal(saved.referrer_url, 'https://facebook.com/');
+  assert.equal(saved.meta_capi_data.step1_lead_event_id, step1EventId);
+  assert.equal(saved.utms.utm_source, 'MetaAds');
+  assert.equal(saved.visitor_context, undefined);
+});
+
+test('CRM validation and conflict responses remain visible to the browser', async () => {
+  upsertEnvironment();
+  for (const [status, code] of [[422, 'INVALID_PHONE'], [409, 'REVISION_CONFLICT']]) {
+    global.fetch = async () => ({ ok: false, status, json: async () => ({
+      error: { code, message: `${code} from CRM` }
+    }) });
+    const result = await submit(base);
+    assert.equal(result.statusCode, status);
+    assert.deepEqual(result.body.error, { code, message: `${code} from CRM` });
+  }
+});
+
+test('CRM and Google Sheets both acknowledge each revision; a Sheets failure retries safely', async () => {
+  upsertEnvironment();
+  process.env.APPS_SCRIPT_URL = 'https://script.google.com/macros/s/test-only/exec';
+  const crmCalls = [];
+  const sheetCalls = [];
+  let sheetAvailable = false;
+  global.fetch = async (url, options) => {
+    if (url === process.env.CRM_LEAD_UPSERT_URL) {
+      crmCalls.push(options);
+      return crmReceipt(JSON.parse(options.body), crmCalls.length === 1 ? 201 : 200);
+    }
+    assert.equal(url, process.env.APPS_SCRIPT_URL);
+    sheetCalls.push(JSON.parse(options.body));
+    return { ok: sheetAvailable, status: sheetAvailable ? 200 : 503,
+      text: async () => sheetAvailable ? 'ok' : 'error: temporarily unavailable' };
+  };
+  const first = await submit(base);
+  assert.equal(first.statusCode, 502);
+  assert.equal(first.body.error.code, 'SHEETS_REJECTED');
+  assert.equal(crmCalls.length, 1);
+  assert.equal(sheetCalls.length, 1);
+  sheetAvailable = true;
+  const replay = await submit(base);
+  assert.equal(replay.statusCode, 200);
+  assert.equal(replay.body.lead_id, 'crm-123');
+  assert.equal(crmCalls[0].body, crmCalls[1].body);
+  assert.equal(crmCalls[0].headers['Idempotency-Key'], crmCalls[1].headers['Idempotency-Key']);
+  assert.equal(sheetCalls[0].lead_id, sheetCalls[1].lead_id);
+  assert.equal(sheetCalls[0].send_meta_events, false);
+  assert.equal(sheetCalls[0].is_meta_ad_lead, true);
+  const completed = await submit({ ...base, revision: 2, status: 'complete',
+    step_id: 'qualification', answers: tierAAnswers,
+    meta_capi_data: { ...base.meta_capi_data, step2_qualified_event_id: qualifiedEventId } });
+  assert.equal(completed.statusCode, 200);
+  assert.equal(completed.body.lead_id, replay.body.lead_id);
+  assert.equal(sheetCalls[2].lead_stage, 'complete');
+  assert.equal(sheetCalls[2].business_category, 'Clinic / Doctor / Healthcare');
+  delete process.env.APPS_SCRIPT_URL;
 });
 
 test('completed snapshot keeps session ID, changes key, and recomputes Tier A score', async () => {
@@ -277,16 +361,17 @@ test('failed Sheet responses expose safe classifications without raw Google page
   }
 });
 
-test('explicit CRM upsert retains precedence over an existing Apps Script setting', async () => {
+test('configured CRM and Apps Script both receive versioned snapshots', async () => {
   sheetsEnvironment();
   upsertEnvironment();
-  let called;
+  const called = [];
   global.fetch = async (url, options) => {
-    called = url;
-    return crmReceipt(JSON.parse(options.body));
+    called.push(url);
+    return url === process.env.CRM_LEAD_UPSERT_URL
+      ? crmReceipt(JSON.parse(options.body)) : { ok: true, text: async () => 'ok' };
   };
   assert.equal((await submit(base)).statusCode, 200);
-  assert.equal(called, process.env.CRM_LEAD_UPSERT_URL);
+  assert.deepEqual(called, [process.env.CRM_LEAD_UPSERT_URL, process.env.APPS_SCRIPT_URL]);
   delete process.env.APPS_SCRIPT_URL;
 });
 

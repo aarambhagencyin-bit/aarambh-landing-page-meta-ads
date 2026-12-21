@@ -1,0 +1,109 @@
+{
+  "info": {
+    "name": "CRM dynamic form submissions",
+    "description": "Test one CRM Lead source created in the correct client workspace. Set source_token in a private Postman environment. Clear lead_session_id and submitted_at variables before testing a new visitor.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "webhook_url", "value": "https://crm.keepitimportant.com/api/webhooks/lead-submissions" },
+    { "key": "form_id", "value": "meta_ads_landing" },
+    { "key": "form_version", "value": "1" },
+    { "key": "contact_step_id", "value": "contact" },
+    { "key": "final_step_id", "value": "qualification" },
+    { "key": "full_name", "value": "" },
+    { "key": "phone_e164", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Contact snapshot",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.collectionVariables.get('lead_session_id')) pm.collectionVariables.set('lead_session_id', pm.variables.replaceIn('{{$guid}}'));",
+              "if (!pm.collectionVariables.get('revision_1_submitted_at')) pm.collectionVariables.set('revision_1_submitted_at', new Date().toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Contact snapshot was created or safely replayed', function () { pm.expect(pm.response.code).to.be.oneOf([201, 200]); });",
+              "if (pm.response.code === 201 || pm.response.code === 200) {",
+              "  const receipt = pm.response.json();",
+              "  pm.test('CRM returned this session and revision', function () {",
+              "    pm.expect(receipt.lead_session_id).to.eql(pm.collectionVariables.get('lead_session_id'));",
+              "    pm.expect(receipt.saved_revision).to.be.at.least(1);",
+              "  });",
+              "  pm.collectionVariables.set('crm_lead_id', receipt.lead_id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{source_token}}" },
+          { "key": "Idempotency-Key", "value": "{{lead_session_id}}:1" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"schema_version\": 2,\n  \"form_id\": \"{{form_id}}\",\n  \"form_version\": \"{{form_version}}\",\n  \"lead_session_id\": \"{{lead_session_id}}\",\n  \"revision\": 1,\n  \"status\": \"partial\",\n  \"step_id\": \"{{contact_step_id}}\",\n  \"submitted_at\": \"{{revision_1_submitted_at}}\",\n  \"contact\": { \"full_name\": \"{{full_name}}\", \"phone_e164\": \"{{phone_e164}}\" },\n  \"answers\": []\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": { "raw": "{{webhook_url}}", "host": ["{{webhook_url}}"] }
+      }
+    },
+    {
+      "name": "2. Complete snapshot",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.collectionVariables.get('lead_session_id')) throw new Error('Send the contact snapshot first.');",
+              "if (!pm.collectionVariables.get('revision_2_submitted_at')) pm.collectionVariables.set('revision_2_submitted_at', new Date().toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Completion updated or safely replayed the same lead', function () {",
+              "  pm.expect(pm.response.code).to.eql(200);",
+              "  const receipt = pm.response.json();",
+              "  pm.expect(receipt.lead_id).to.eql(pm.collectionVariables.get('crm_lead_id'));",
+              "  pm.expect(receipt.lead_session_id).to.eql(pm.collectionVariables.get('lead_session_id'));",
+              "  pm.expect(receipt.saved_revision).to.eql(2);",
+              "  pm.expect(receipt.status).to.eql('complete');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{source_token}}" },
+          { "key": "Idempotency-Key", "value": "{{lead_session_id}}:2" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"schema_version\": 2,\n  \"form_id\": \"{{form_id}}\",\n  \"form_version\": \"{{form_version}}\",\n  \"lead_session_id\": \"{{lead_session_id}}\",\n  \"revision\": 2,\n  \"status\": \"complete\",\n  \"step_id\": \"{{final_step_id}}\",\n  \"submitted_at\": \"{{revision_2_submitted_at}}\",\n  \"contact\": { \"full_name\": \"{{full_name}}\", \"phone_e164\": \"{{phone_e164}}\" },\n  \"answers\": [\n    { \"question_id\": \"business_category\", \"label\": \"Business category\", \"type\": \"single_select\", \"value\": \"healthcare\", \"display_value\": \"Clinic / Doctor / Healthcare\" }\n  ]\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": { "raw": "{{webhook_url}}", "host": ["{{webhook_url}}"] }
+      }
+    }
+  ]
+}

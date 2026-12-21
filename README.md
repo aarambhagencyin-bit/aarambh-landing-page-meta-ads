@@ -10,9 +10,9 @@ A static landing page for Meta ads. The two-step lead form is mounted inside the
 
 ## Existing Google Sheets connection
 
-The deployed Google Sheets integration continues to use the existing server-side `APPS_SCRIPT_URL`. Keep that hosting setting in place. The relay translates the new form into the same flat `lead_id`, `lead_stage`, `full_name`, `whatsapp_number` and attribution fields and sends both contact and completed revisions to Apps Script. Cached older forms are supported too. A success requires Apps Script's existing `ok` or `ignored` acknowledgement; failures remain queued for retry.
+The existing deployment uses the server-side `APPS_SCRIPT_URL`. The relay translates the form into the same flat `lead_id`, `lead_stage`, `full_name`, `whatsapp_number` and attribution fields and sends both revisions to Apps Script. Cached older forms are supported too. A success requires Apps Script's `ok` or `ignored` acknowledgement; failures remain queued for retry. With `CRM_LEAD_UPSERT_URL` also configured, the relay sends each revision to **both** the CRM and Apps Script. It confirms delivery only after both destinations acknowledge it. The existing Sheets email notifications continue. The Sheets copy has `send_meta_events: false` in dual mode, so the CRM source is the single server sender for Meta Lead events.
 
-Routing precedence is explicit CRM upsert, then the existing Apps Script connection, then the separate CRM create/update routes. No endpoint, token or Google Sheet identifier is shipped in browser assets.
+New versioned submissions use the CRM upsert plus Apps Script when both are configured. With only Apps Script configured, they continue to use Sheets. The separate CRM create/update routes remain a legacy fallback. No endpoint, token or Google Sheet identifier is shipped in browser assets.
 
 ## Count only Meta ad leads
 
@@ -36,7 +36,7 @@ The progress bar starts at 0% and counts seven valid details, with answered and 
 
 The updated Apps Script stores canonical answers, separate profile links, numeric score/tier and explicit Meta eligibility alongside existing legacy columns. It sends one contact alert and one completion alert to both owners. Paid UTM events retain campaign/match identifiers and deduplicated IDs; direct enquiries send no Meta events, including later manual qualification. See the [Apps Script update and deployment notes](integrations/google-apps-script/README.md).
 
-**For deployments using the separate CRM create route only:** The supplied webhook creates leads but treats a repeated submission as a duplicate. The new versioned JSON contract is ready; set `CRM_LEAD_UPSERT_URL` when the CRM implements the single upsert endpoint. Until then, `/api/lead` converts revision 1 to the old create payload. It sends revision 2 only if the old `CRM_STEP2_UPDATE_URL` is configured; otherwise the browser queues it for retry. The thank-you page reports that contact was received but optional answers are unconfirmed.
+**For deployments using the separate legacy CRM create route only:** `/api/lead` converts revision 1 to the old create payload. It sends revision 2 only if the old `CRM_STEP2_UPDATE_URL` is configured; otherwise the browser queues it for retry. The versioned CRM upsert endpoint is the intended route for this form.
 
 The page's booking CTAs link to `#form-top`, which contains the new form. The CTA scroll handler focuses its `fullName` field.
 
@@ -56,20 +56,24 @@ Scores of 80+ are **Tier A - Hot SQL**, 50–79 are **Tier B - Warm MQL**, and b
 
 ## Connect the CRM webhook
 
-The browser sends JSON to the same-origin `/api/lead` route. That route sends JSON to the CRM with `Authorization: Bearer <token>` and a stable `Idempotency-Key` for each form, lead session, and revision. The URL and token live only in server environment variables:
+For reusable setup across client workspaces and custom forms, use the [Postman collection and guide](integrations/postman/README.md). CRM answer fields are created from stable `question_id` values; each client's landing page sends its own form snapshots without adding mappings to this Aarambh project.
+
+Create a webhook lead source in the **Aarambh client workspace** under **Lead sources**. Its `form_id` must be exactly `meta_ads_landing`. Copy that source's private token into the server environment. The browser sends JSON to same-origin `/api/lead`; the relay sends it to the CRM with `Authorization: Bearer <token>` and `Idempotency-Key: LEAD_SESSION_ID:REVISION`. For this two-step form, revision 1 is the partial contact snapshot (`step_id: contact`) and revision 2 is the complete contact and qualification snapshot (`step_id: qualification`). The server calculates scoring. Use these server-only variables:
 
 ```text
-CRM_LEAD_UPSERT_URL=your-new-single-upsert-url
-CRM_CREATE_WEBHOOK_URL=your-create-webhook-url
-CRM_STEP2_UPDATE_URL=your-step-2-update-url
-CRM_WEBHOOK_TOKEN=your-private-token
+CRM_LEAD_UPSERT_URL=https://crm.keepitimportant.com/api/webhooks/lead-submissions
+CRM_WEBHOOK_TOKEN=the-source-token-from-the-Aarambh-workspace
 ```
 
-The latest create URL and token are in an ignored, owner-readable `.env.local` file for local use. `CRM_LEAD_UPSERT_URL` is intentionally unset until the CRM provides an endpoint that returns the required JSON receipt. When it is set, the relay sends every revision there and checks its receipt. Set the same variables in the hosting provider before deployment. Do not put the token in browser JavaScript. A static-only host cannot run `/api/lead`; use Vercel or an equivalent serverless host.
+Put those variables in ignored `.env.local` for local testing, then set the same values in the hosting provider and redeploy. Retain the existing `APPS_SCRIPT_URL` server variable to save every revision to Google Sheets and keep its email notifications. The relay sends to the CRM first, then Apps Script; if Sheets fails, the browser retains the same revision for a safe retry. The private token must never go in browser JavaScript or the repository. A static-only host cannot run `/api/lead`; use Vercel or an equivalent serverless host. Check `/api/lead?action=health` after deployment: `destination` should be `crm_upsert`, `google_sheets_also_configured` should be `true`, and both routes configured.
 
-On a network failure or missing Step 2 update route, the form retries once and then stores the payload in the browser's `localStorage` queue. It retries queued records on the landing and thank-you pages when they load or the browser comes back online, and offers a WhatsApp fallback. Browser storage can be cleared or unavailable, so delivery is only confirmed after the CRM returns 2xx. The form validates names and phone format. A client-only hidden-field redirect was removed because browser autofill could silently discard real enquiries. Server honeypot checks remain for legacy requests. The form does not verify phone ownership; an OTP or follow-up call would be needed for that.
+On a network failure, the form retries once and then stores the original payload in the browser's `localStorage` queue. It retries queued records on page load or when the browser comes back online. The original `submitted_at`, revision, idempotency key and signed server visitor context stay fixed on retry, so the CRM receives identical JSON. CRM validation errors and `409` conflicts appear in the form, with a WhatsApp fallback; they are not silently treated as delivered. Browser storage can be cleared or unavailable, so delivery is confirmed only after a valid CRM receipt. The form validates names and phone format. The form does not verify phone ownership; an OTP or follow-up call would be needed for that.
 
-The form captures Meta cookies and URL attribution parameters in `sessionStorage`. It requests public IP data from [ipify](https://www.ipify.org/) using `https://api.ipify.org?format=json`; if that request fails, the IP field is `null`.
+The form captures current URL UTMs, `fbclid`, `_fbc`, `_fbp`, landing URL and referrer. A same-origin server call signs the visitor IP and user agent from the incoming request before sending; the relay verifies them and forwards them to the CRM. The browser Pixel `Lead` event and `meta_capi_data.step1_lead_event_id` use the same ID for Meta deduplication. The CRM source must have the correct workspace Meta connection for server events. Meta match quality also depends on data the form actually collects; it does not collect email, so no email match value is sent.
+
+For a live check, submit a consented test contact through the page. Confirm revision 1 returns `201` with one CRM lead, revision 2 returns `200` with the same `lead_id`, and a retry of either exact revision returns `200` without creating a second lead. Open that lead in the CRM to confirm the five answers and attribution fields. Test with a real paid click when validating Meta click IDs and browser/server event deduplication.
+
+If the CRM returns `403 FORM_MISMATCH`, the token belongs to a source with another `form_id`; create or update the Aarambh source to `meta_ads_landing` and use its matching token before deploying. No lead is saved on that response.
 
 ## Build and preview locally
 
