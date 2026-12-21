@@ -23,7 +23,7 @@ const HEADERS = [
   'lead_priority','form_location','utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbclid',
   'page_url','submitted_at','email','business_name_city','ads_situation','main_goal','start_timing',
   'decision_maker','website_or_instagram','auto_score','lead_id','lead_stage','fbp','fbc','external_id',
-  'user_agent','qualified_sent_at','meta_lead_sent_at',
+  'user_agent','client_ip','qualified_sent_at','meta_lead_sent_at',
   'meta_lead_event_id','meta_lead_event_time','qualified_event_id','qualified_event_time',
   'owner_partial_notified_at','owner_complete_notified_at','confirmation_sent_at'
 ];
@@ -31,8 +31,10 @@ const HEADERS = [
 function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(10000);
     const data = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    // PageView analytics has no access to lead storage / mail / lead events.
+    if (data.event_type === 'PageView') return out_(sendPageView_(data) ? 'ok' : 'ignored');
+    lock.waitLock(10000);
     if (data.company_fax_hp || data.hp_check) return out_('ignored');
     const isPartial = String(data.lead_stage || '').toLowerCase() === 'partial';
     const name = str_(data.full_name, 80);
@@ -58,7 +60,7 @@ function doPost(e) {
       decision_maker: str_(data.decision_maker, 60), website_or_instagram: str_(data.website_or_instagram, 150),
       auto_score: score, lead_id: leadId, lead_stage: isPartial ? 'Partial' : 'Complete',
       fbp: str_(data.fbp, 200), fbc: str_(data.fbc, 300), external_id: str_(data.external_id, 100),
-      user_agent: str_(data.user_agent, 300), qualified_sent_at: ''
+      user_agent: str_(data.user_agent, 300), client_ip: str_(data.client_ip, 128), qualified_sent_at: ''
     };
     const sheet = getSheet_();
     const cols = ensureHeaders_(sheet);
@@ -81,7 +83,7 @@ function doPost(e) {
     eventData.send_meta_events = data.send_meta_events;
     eventData.is_meta_ad_lead = data.is_meta_ad_lead;
     if (!alreadyCounted && (!isPartial || SEND_LEAD_ON_PARTIAL) && isMetaAdLead_(eventData)) {
-      const identity = prepareMetaEvent_(sheet, cols, rowNumber, 'meta_lead', data.event_id || ('lead_' + leadId));
+      const identity = prepareMetaEvent_(sheet, cols, rowNumber, 'meta_lead', data.event_id || ('lead_' + leadId), data.event_time);
       if (canRetryMeta_(identity.event_time)) {
         try {
           if (sendCapi_({ ...eventData, ...identity }, eventData.lead_priority, eventData.auto_score, eventData.lead_stage)) {
@@ -255,8 +257,8 @@ function sendCapi_(d, priority, score, stage) {
   const phone = String(d.whatsapp_number || '').replace(/\D/g, ''), parts = String(d.full_name || '').trim().toLowerCase().split(/\s+/);
   const user = { country: [sha256_('in')] };
   if (phone) user.ph = [sha256_(phone)];
-  if (parts[0]) user.fn = [sha256_(parts[0])];
-  if (parts.length > 1) user.ln = [sha256_(parts[parts.length - 1])];
+  if (metaName_(parts[0])) user.fn = [sha256_(metaName_(parts[0]))];
+  if (parts.length > 1 && metaName_(parts[parts.length - 1])) user.ln = [sha256_(metaName_(parts[parts.length - 1]))];
   const em = cleanEmail_(d.email); if (em) user.em = [sha256_(em)];
   if (d.fbp) user.fbp = String(d.fbp);
   if (d.fbc) user.fbc = String(d.fbc);
@@ -315,13 +317,14 @@ function sendQualifiedCapi_(d) {
   const phone = String(d.whatsapp_number || '').replace(/\D/g, ''), parts = String(d.full_name || '').trim().toLowerCase().split(/\s+/);
   const user = { country: [sha256_('in')] };
   if (phone) user.ph = [sha256_(phone)];
-  if (parts[0]) user.fn = [sha256_(parts[0])];
-  if (parts.length > 1) user.ln = [sha256_(parts[parts.length - 1])];
+  if (metaName_(parts[0])) user.fn = [sha256_(metaName_(parts[0]))];
+  if (parts.length > 1 && metaName_(parts[parts.length - 1])) user.ln = [sha256_(metaName_(parts[parts.length - 1]))];
   const em = cleanEmail_(d.email); if (em) user.em = [sha256_(em)];
   if (d.fbp) user.fbp = String(d.fbp);
   if (d.fbc) user.fbc = String(d.fbc);
   if (d.external_id) user.external_id = [sha256_(String(d.external_id))];
   if (d.user_agent) user.client_user_agent = String(d.user_agent);
+  if (d.client_ip) user.client_ip_address = String(d.client_ip);
   const hasUa = !!d.user_agent;
   const event = { event_name: QUALIFIED_EVENT_NAME, event_time: Number(d.event_time) || Math.floor(Date.now() / 1000),
     event_id: d.event_id || ('qualified_' + sha256_(phone).slice(0, 24)), action_source: hasUa ? 'website' : 'other', user_data: user,
@@ -403,7 +406,7 @@ function stampStored_(sh, cols, row, key) {
   sh.getRange(row, cols[key]).setNumberFormat('@')
     .setValue(Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss'));
 }
-function prepareMetaEvent_(sh, cols, row, prefix, suggestedId) {
+function prepareMetaEvent_(sh, cols, row, prefix, suggestedId, suggestedTime) {
   const idKey = prefix + '_event_id', timeKey = prefix + '_event_time';
   let id = stored_(sh, cols, row, idKey), time = stored_(sh, cols, row, timeKey);
   if (!id) {
@@ -411,7 +414,8 @@ function prepareMetaEvent_(sh, cols, row, prefix, suggestedId) {
     sh.getRange(row, cols[idKey]).setNumberFormat('@').setValue(id);
   }
   if (!time) {
-    time = String(Math.floor(Date.now() / 1000));
+    const now = Math.floor(Date.now() / 1000), original = Number(suggestedTime);
+    time = String(Number.isInteger(original) && original > 0 && original <= now + 60 ? Math.min(original, now) : now);
     sh.getRange(row, cols[timeKey]).setNumberFormat('@').setValue(time);
   }
   SpreadsheetApp.flush();
@@ -425,4 +429,33 @@ function metaAccepted_(response) {
   if (response.getResponseCode() !== 200) return false;
   try { return Number(JSON.parse(response.getContentText()).events_received) > 0; }
   catch (_) { return false; }
+}
+function metaName_(value) { return String(value || '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}]/gu, ''); }
+
+// Real-time paid PageViews are paired with the browser by event_id. No contact
+// information is invented for anonymous visitors. This function never opens Sheets.
+function sendPageView_(d) {
+  if (!isMetaAdLead_(d) || !/^[0-9a-f-]{36}$/i.test(String(d.event_id || ''))) return false;
+  const age = Math.floor(Date.now() / 1000) - Number(d.event_time);
+  if (!Number.isInteger(Number(d.event_time)) || age < -60 || age > 300) return false;
+  if (!String(d.page_url || '').startsWith(SITE_URL)) return false;
+  const props = PropertiesService.getScriptProperties(), token = props.getProperty('CAPI_TOKEN'), pixelId = props.getProperty('PIXEL_ID');
+  if (!token || !pixelId || !d.user_agent) return false;
+  const cache = CacheService.getScriptCache(), key = 'pv_' + String(d.event_id);
+  if (cache.get(key)) return true;
+  const user = { client_user_agent: String(d.user_agent) };
+  if (d.client_ip) user.client_ip_address = str_(d.client_ip, 128);
+  if (d.external_id) user.external_id = [sha256_(String(d.external_id))];
+  if (d.fbp) user.fbp = str_(d.fbp, 200);
+  if (d.fbc) user.fbc = str_(d.fbc, 300);
+  const body = { data: [{ event_name: 'PageView', event_time: Number(d.event_time), event_id: String(d.event_id),
+    event_source_url: str_(d.page_url, 2048), action_source: 'website', user_data: user,
+    custom_data: { service: SERVICE_NAME } }] };
+  const testCode = props.getProperty('CAPI_TEST_CODE'); if (testCode) body.test_event_code = testCode;
+  const response = UrlFetchApp.fetch('https://graph.facebook.com/' + CAPI_VERSION + '/' + pixelId + '/events?access_token=' + encodeURIComponent(token),
+    { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
+  const ok = metaAccepted_(response);
+  if (ok) cache.put(key, '1', 21600);
+  else console.error('PageView CAPI rejected: HTTP ' + response.getResponseCode());
+  return ok;
 }

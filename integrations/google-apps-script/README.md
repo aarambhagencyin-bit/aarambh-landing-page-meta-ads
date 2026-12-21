@@ -1,5 +1,7 @@
 # Apply the Meta attribution filter to the existing Sheets script
 
+For the screenshots about match quality, deduplication and PageView coverage, follow the [deployment and Events Manager verification guide](../../docs/meta-events-rollout.md). Update this script before publishing the accompanying website PageView route.
+
 `Code.gs` is a complete replacement of the script supplied by the owner. It keeps the same tab, headers, owner notifications, confirmation emails, partial-to-complete row updates, qualified-lead trigger, and recent-activity functions. Tokens remain in existing Script Properties, not in this file.
 
 The conversion rule accepts the owner's current `utm_source=MetaAds&utm_medium=MetaAds` link, case-insensitively, with any campaign name. Standard Meta paid UTM combinations are also accepted. Plain/organic links, Google ad links, old cookies, or `fbclid` alone cannot qualify. Both `Lead` and `QualifiedLead_MetaAds` send functions check the rule. The manual dropdown reads the source/medium from the saved row. Saving a lead or sending owner notifications does not depend on eligibility.
@@ -11,6 +13,8 @@ The conversion rule accepts the owner's current `utm_source=MetaAds&utm_medium=M
 - Durable timestamps and event IDs are stored in new columns appended automatically to the existing Sheet. Duplicate protection does not expire with CacheService. Existing `meta_lead_sent_at` and `qualified_sent_at` values are respected.
 - Meta Lead uses the initial browser event ID, and retries reuse the same ID and event time. Completion never creates another standard Lead after success. Only a response confirming `events_received > 0` marks a Meta delivery successful.
 - Both submission and qualified-edit processing acquire the same script lock. Manual/automatic qualification shares one stored qualified event ID and success timestamp per enquiry.
+- Paid PageViews can take a separate path that never opens Sheets or sends lead emails. Set the website server's `META_PAGEVIEW_RELAY_ENABLED=true` only after excluding/replacing any overlapping PageView integration; the screenshots already show an existing server sender. The new relay shares browser/server PageView IDs/times and visitor IDs using the same `CAPI_TOKEN` and `PIXEL_ID` properties. Anonymous visitors are not assigned invented phone/email/country data.
+- Lead sends the real shared visitor ID, current available Meta cookies and original event time. The visitor IP is retained for a later qualification signal. Contact names are normalized before hashing.
 - Owner alerts remain one partial notification and one completion update. Retries do not resend those notifications or the lead's confirmation email once their successful delivery is stamped. These two stage messages do not represent two leads.
 - Unknown Meta delivery is retried only within 47 hours of the first attempt, conservatively inside Meta's 48-hour browser/server deduplication window. After that, the lead stays in Sheets and the script logs the unresolved delivery instead of sending a new potentially duplicate event. It does not promise third-party exactly-once delivery across arbitrary outages.
 

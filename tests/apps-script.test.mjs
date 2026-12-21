@@ -90,6 +90,45 @@ test('Apps Script explicit opt-out blocks conversion requests and direct retries
 const paidContact = { ...contact, utm_source: 'MetaAds', utm_medium: 'MetaAds',
   page_url: 'https://go.aarambhagency.in/?utm_source=MetaAds&utm_medium=MetaAds' };
 
+test('paid PageViews keep their browser identity and time, never create leads, and duplicate posts are suppressed', () => {
+  const app = appsScript();
+  const visit = { event_type: 'PageView', event_id: '11111111-1111-4111-8111-111111111111',
+    event_time: Math.floor(Date.now() / 1000), utm_source: 'MetaAds', utm_medium: 'MetaAds',
+    page_url: paidContact.page_url, user_agent: 'browser', client_ip: '192.0.2.1',
+    external_id: 'same-browser-id', fbp: 'fb.1.123.456', fbc: 'fb.1.123.real-click' };
+  assert.equal(app.submit(visit), 'ok');
+  assert.equal(app.submit(visit), 'ok');
+  assert.equal(app.events.length, 1);
+  const event = app.events[0];
+  assert.equal(event.event_name, 'PageView');
+  assert.equal(event.event_id, visit.event_id);
+  assert.equal(event.event_time, visit.event_time);
+  assert.equal(event.user_data.external_id[0], createHash('sha256').update(visit.external_id).digest('hex'));
+  assert.equal(event.user_data.fbp, visit.fbp);
+  assert.equal(event.user_data.ph, undefined);
+  assert.equal(event.user_data.country, undefined);
+  assert.equal(app.rows.length, 0);
+  assert.equal(app.emails.length, 0);
+  for (const change of [{ utm_source: 'direct' }, { event_time: visit.event_time - 600 },
+    { event_time: visit.event_time + 600 }, { page_url: 'https://other.example/' }]) {
+    assert.equal(app.submit({ ...visit, ...change }), 'ignored');
+  }
+  assert.equal(app.events.length, 1);
+});
+
+test('Lead sends real matching data, normalized names and the original event time; qualification retains matching IP', () => {
+  const app = appsScript(), time = Math.floor(Date.now() / 1000) - 600;
+  app.submit({ ...paidContact, full_name: "Ramesh O'Patel", lead_stage: 'partial', event_time: time,
+    external_id: 'shared-browser-id', client_ip: '192.0.2.1', fbp: 'fb.1.123.456' });
+  app.qualify();
+  const [lead, qualified] = app.events;
+  assert.equal(lead.event_time, time);
+  assert.equal(lead.user_data.ph[0], createHash('sha256').update('919876543210').digest('hex'));
+  assert.equal(lead.user_data.ln[0], createHash('sha256').update('opatel').digest('hex'));
+  assert.equal(lead.user_data.external_id[0], createHash('sha256').update('shared-browser-id').digest('hex'));
+  assert.equal(qualified.user_data.client_ip_address, '192.0.2.1');
+});
+
 test('repeated partial and complete posts remain one row and one Lead after cache expiry and a fresh execution', () => {
   let app = appsScript();
   for (let i = 0; i < 3; i++) assert.equal(app.submit({ ...paidContact, lead_stage: 'partial' }), 'ok');

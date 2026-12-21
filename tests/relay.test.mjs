@@ -17,6 +17,7 @@ const base = {
   answers: [],
   scoring: { lead_score: 100, lead_tier: 'Tier A - Hot SQL', is_qualified: true },
   meta_capi_data: {
+    external_id: 'same-browser-visitor-id',
     step1_lead_event_id: step1EventId, step2_qualified_event_id: null,
     fbclid: null, fbc: null, fbp: null, client_ip_address: null,
     client_user_agent: 'test', event_source_url: 'https://example.test/'
@@ -212,6 +213,8 @@ test('existing Apps Script setting saves contact and complete answers with the o
     assert.equal(call.options.headers['Content-Type'], 'text/plain;charset=utf-8');
     assert.equal(call.body.lead_id, sessionId);
     assert.equal(call.body.event_id, step1EventId);
+    assert.equal(call.body.external_id, 'same-browser-visitor-id');
+    assert.equal(call.body.event_time, Date.parse(base.submitted_at) / 1000);
     assert.equal(call.body.whatsapp_number, '+919876543210');
     assert.equal(call.body.full_name, 'Ramesh Patel');
     assert.equal(call.body.form_location, 'main');

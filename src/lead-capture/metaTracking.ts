@@ -10,6 +10,7 @@ const UTM_KEYS = [
 export type Utms = Record<(typeof UTM_KEYS)[number], string | null>;
 
 export type MetaTracking = {
+  external_id: string | null;
   fbclid: string | null;
   fbc: string | null;
   fbp: string | null;
@@ -21,24 +22,40 @@ export type MetaTracking = {
 
 function cookie(name: string): string | null {
   const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
-  return match ? decodeURIComponent(match[1]) : null;
+  try { return match ? decodeURIComponent(match[1]) : null; } catch { return null; }
 }
 
-export function captureMetaTracking(): MetaTracking {
+export function getMetaExternalId(): string {
+  const host = window as typeof window & { aarambhMetaExternalId?: string };
+  if (host.aarambhMetaExternalId) return host.aarambhMetaExternalId;
+  let id: string = crypto.randomUUID();
+  try {
+    id = localStorage.getItem('aarambh_xid') || id;
+    localStorage.setItem('aarambh_xid', id);
+  } catch { /* Keep the same in-memory ID when storage is unavailable. */ }
+  host.aarambhMetaExternalId = id;
+  return id;
+}
+
+// The override is used only by the confirmed paid thank-you PageView. Normal
+// landing visits always classify the current URL, never an earlier visit.
+export function captureMetaTracking(confirmedUtms?: Utms): MetaTracking {
   let saved: Partial<MetaTracking> = {};
   try {
     const value = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}');
     if (value && typeof value === 'object' && !Array.isArray(value)) saved = value;
   } catch { /* unavailable */ }
   const query = new URLSearchParams(window.location.search);
-  const utms = Object.fromEntries(
+  const utms = confirmedUtms || Object.fromEntries(
     UTM_KEYS.map((key) => [key, query.get(key) || null])
   ) as Utms;
   const eligible = isMetaAdVisit(utms);
-  const fbclid = eligible ? query.get('fbclid') || null : null;
+  const fbclid = eligible ? query.get('fbclid') || (confirmedUtms ? saved.fbclid : null) || null : null;
   const storedFbc = cookie('_fbc');
-  const fbc = fbclid ? (storedFbc?.endsWith(`.${fbclid}`) ? storedFbc : `fb.1.${Date.now()}.${fbclid}`) : null;
+  const fbc = fbclid ? (storedFbc?.endsWith(`.${fbclid}`) ? storedFbc :
+    saved.fbclid === fbclid && saved.fbc ? saved.fbc : `fb.1.${Date.now()}.${fbclid}`) : null;
   const tracking: MetaTracking = {
+    external_id: eligible ? getMetaExternalId() : null,
     fbclid,
     fbc,
     fbp: eligible ? cookie('_fbp') : null,

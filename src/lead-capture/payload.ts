@@ -34,6 +34,7 @@ export type FormSubmission = {
     is_qualified: boolean;
   } | null;
   meta_capi_data?: {
+    external_id: string | null;
     step1_lead_event_id: string | null;
     step2_qualified_event_id: string | null;
     fbclid: string | null;
@@ -121,6 +122,7 @@ function buildSnapshot(input: LeadInput, formVersion: string, revision: number,
       }
     }),
     meta_capi_data: {
+      external_id: eligible ? input.meta.external_id : null,
       step1_lead_event_id: eligible ? input.step1EventId : null,
       step2_qualified_event_id: eligible && complete ? input.qualifiedEventId : null,
       fbclid: eligible ? input.meta.fbclid : null,

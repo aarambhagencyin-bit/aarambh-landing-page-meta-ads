@@ -77,6 +77,7 @@ function normaliseTracking(data) {
   if (raw == null) return { meta_capi_data: undefined, utms };
   return {
     meta_capi_data: {
+      external_id: optionalText(raw.external_id, 100),
       step1_lead_event_id: optionalText(raw.step1_lead_event_id, 64),
       step2_qualified_event_id: optionalText(raw.step2_qualified_event_id, 64),
       fbclid: optionalText(raw.fbclid, 512),
@@ -134,6 +135,7 @@ function knownFormAnswers(data) {
   if (data.send_meta_events && scoring.is_qualified && data.status === 'complete' &&
       !UUID_V4.test(meta.step2_qualified_event_id || '')) return null;
   if (!data.send_meta_events) {
+    meta.external_id = null;
     meta.step1_lead_event_id = null;
     meta.fbclid = null;
     meta.fbc = null;
@@ -213,6 +215,7 @@ function sheetsPayload(lead, req, location) {
     send_meta_events: lead.send_meta_events,
     lead_id: lead.lead_session_id,
     event_id: lead.meta_capi_data.step1_lead_event_id || '',
+    event_time: Math.floor(Date.parse(lead.submitted_at) / 1000),
     lead_stage: lead.status,
     full_name: lead.contact.full_name,
     whatsapp_number: lead.contact.phone_e164,
@@ -238,6 +241,7 @@ function sheetsPayload(lead, req, location) {
     fbclid: lead.meta_capi_data.fbclid || 'none',
     fbp: lead.meta_capi_data.fbp || '',
     fbc: lead.meta_capi_data.fbc || '',
+    external_id: lead.meta_capi_data.external_id || '',
     user_agent: lead.meta_capi_data.client_user_agent,
     client_ip: String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim()
   };

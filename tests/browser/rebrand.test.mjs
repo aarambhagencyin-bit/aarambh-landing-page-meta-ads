@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { chromium } from 'playwright';
 
 const base = process.env.PREVIEW_URL || 'http://127.0.0.1:3000';
@@ -19,9 +20,14 @@ after(async () => { await browser?.close(); });
 async function freshPage(options = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, ...options });
   const submissions = [];
+  const pageViews = [];
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
+    if (url.origin === base && url.pathname === '/api/meta-pageview') {
+      pageViews.push(request.postDataJSON());
+      return route.fulfill({ json: { accepted: true } });
+    }
     if (url.origin === base && url.pathname === '/api/lead') {
       const payload = request.postDataJSON();
       submissions.push(payload);
@@ -43,7 +49,7 @@ async function freshPage(options = {}) {
   page.on('response', (response) => {
     if (response.url().startsWith(base) && response.status() >= 400) missing.push(`${response.status()} ${response.url()}`);
   });
-  return { context, page, submissions, errors, missing };
+  return { context, page, submissions, pageViews, errors, missing };
 }
 
 for (const width of [360, 390, 768, 1440]) {
@@ -256,6 +262,40 @@ test('favicon fallbacks, manifest icons and supplied sharing image are served co
       assert.equal(response.status(), 200, path);
       assert.ok(response.headers()['content-type'].startsWith(type), path);
     }
+  } finally { await context.close(); }
+});
+
+test('paid PageViews share browser/server IDs and contact capture refreshes late Meta cookies', async () => {
+  const { context, page, submissions, pageViews } = await freshPage({ reducedMotion: 'reduce' });
+  try {
+    const pageViewReady = page.waitForResponse((res) => res.url().endsWith('/api/meta-pageview'));
+    await page.goto(`${base}/?utm_source=MetaAds&utm_medium=MetaAds&fbclid=current-paid-click`);
+    await page.waitForFunction(() => window.fbq?.queue?.some((item) => item[1] === 'PageView'));
+    await pageViewReady;
+    const browserView = await page.evaluate(() => window.fbq.queue.find((item) => item[1] === 'PageView'));
+    const init = await page.evaluate(() => window.fbq.queue.find((item) => item[0] === 'init'));
+    assert.equal(pageViews.length, 1);
+    assert.equal(pageViews[0].event_id, browserView[3].eventID);
+    const visitorId = pageViews[0].external_id;
+    assert.equal(createHash('sha256').update(visitorId).digest('hex'), init[2].external_id);
+    assert.ok(pageViews[0].fbc.endsWith('.current-paid-click'));
+    // Meta's cookie often arrives after the form mounts.
+    await context.addCookies([{ name: '_fbp', value: 'fb.1.123.late-browser-cookie', domain: '127.0.0.1', path: '/' }]);
+    const top = page.locator('[data-lead-capture-root="top"]');
+    await top.locator('input[name="fullName"]').fill('Matching Review');
+    await top.locator('input[name="phone"]').fill('9876543210');
+    await top.getByRole('button', { name: 'Continue' }).click();
+    await top.locator('select').waitFor();
+    const browserLead = await page.evaluate(() => window.fbq.queue.find((item) => item[1] === 'Lead'));
+    await top.getByRole('button', { name: 'Skip & Finish' }).click();
+    await page.waitForURL('**/thank-you.html?**');
+    for (const lead of submissions) {
+      assert.equal(lead.meta_capi_data.step1_lead_event_id, browserLead[3].eventID);
+      assert.equal(lead.meta_capi_data.external_id, visitorId);
+      assert.equal(lead.meta_capi_data.fbp, 'fb.1.123.late-browser-cookie');
+    }
+    assert.equal(submissions.length, 2);
+    assert.ok(pageViews.every((view) => view.external_id === visitorId));
   } finally { await context.close(); }
 });
 

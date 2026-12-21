@@ -95,7 +95,8 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
 
   function buildPayload(stage: 'step_1_partial' | 'step_2_completed', answers: Qualification,
     qualifiedEventId: string | null): FormSubmission {
-    const meta = tracking.current || captureMetaTracking();
+    const meta = captureMetaTracking();
+    tracking.current = meta;
     const session = ids.current;
     if (!session) throw new Error('Lead session has not started');
     return { ...buildLeadPayload({
@@ -122,7 +123,8 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
     setError('');
     if (!ids.current) {
       ids.current = { session: uuidV4(), step1Event: uuidV4() };
-      fireStep1LeadEvent(ids.current.step1Event, tracking.current || captureMetaTracking());
+      tracking.current = captureMetaTracking();
+      fireStep1LeadEvent(ids.current.step1Event, tracking.current);
     }
     const payload = buildPayload('step_1_partial', EMPTY_QUALIFICATION, null);
     setStep(2);

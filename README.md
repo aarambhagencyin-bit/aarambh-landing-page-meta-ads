@@ -16,6 +16,8 @@ Routing precedence is explicit CRM upsert, then the existing Apps Script connect
 
 ## Count only Meta ad leads
 
+See [Meta diagnostics, rollout and verification](docs/meta-events-rollout.md) for the new paired PageView route, shared visitor IDs, screenshot interpretation, deployment order and Test Events checks.
+
 The supplied ad URL uses `utm_source=MetaAds&utm_medium=MetaAds`. Those labels are case-insensitive; `utm_campaign` can be any name. Standard Meta/Facebook/Instagram sources paired with a paid medium (`paid_social`, `paid`, `cpc`, etc.) are supported too. Plain URLs, Google campaigns, organic social links and `fbclid` alone do not qualify. The current URL is used; prior session UTMs or old Meta cookies do not qualify a new plain visit.
 
 Meta Pixel loads only for qualifying visits. The form sends one browser Lead at contact capture only for these visits. The thank-you PageView requires the current paid submission context. Every lead still submits both revisions to the configured Sheets/CRM route. Non-ad records carry `is_meta_ad_lead: false`, `send_meta_events: false`, and empty/null Meta event IDs. The relay recomputes eligibility rather than trusting the flags. Cached older forms are filtered too.

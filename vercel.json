@@ -4,6 +4,9 @@
   "buildCommand": "npm run build",
   "outputDirectory": ".",
   "functions": {
+    "api/meta-pageview.js": {
+      "includeFiles": "server/lead-scoring.cjs"
+    },
     "api/lead.js": {
       "includeFiles": "server/lead-scoring.cjs"
     }

@@ -3,6 +3,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const leadHandler = require('./api/lead');
+const pageViewHandler = require('./api/meta-pageview');
 
 const ROOT = __dirname;
 const MIME = {
@@ -23,7 +24,7 @@ const server = http.createServer(async (req, res) => {
   try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); }
   catch { return sendJson(res, 400, { error: 'Invalid URL' }); }
 
-  if (pathname === '/api/lead') {
+  if (pathname === '/api/lead' || pathname === '/api/meta-pageview') {
     let body = '';
     try {
       for await (const chunk of req) {
@@ -37,7 +38,7 @@ const server = http.createServer(async (req, res) => {
         res.end(JSON.stringify(value));
         return res;
       };
-      return await leadHandler(req, res);
+      return await (pathname === '/api/lead' ? leadHandler : pageViewHandler)(req, res);
     } catch {
       if (!res.writableEnded) sendJson(res, 500, { error: 'Local server error' });
       return;
