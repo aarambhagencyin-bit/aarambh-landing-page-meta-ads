@@ -268,6 +268,22 @@ async function forwardToSheets(data, res) {
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  const action = req.query?.action || new URLSearchParams(String(req.url || '').split('?')[1] || '').get('action');
+  if (req.method === 'GET' && action === 'health') {
+    // Configuration only: never contact upstreams, expose URLs/tokens, save a
+    // test lead, send mail, or fire a conversion just to diagnose connectivity.
+    const upsert = Boolean(process.env.CRM_LEAD_UPSERT_URL);
+    const sheets = !upsert && Boolean(process.env.APPS_SCRIPT_URL);
+    const crmToken = Boolean(process.env.CRM_WEBHOOK_TOKEN);
+    const partial = sheets || (crmToken && (upsert || Boolean(process.env.CRM_CREATE_WEBHOOK_URL)));
+    const complete = sheets || (crmToken && (upsert || Boolean(process.env.CRM_STEP2_UPDATE_URL)));
+    return res.status(200).json({
+      destination: upsert ? 'crm_upsert' : sheets ? 'google_sheets' : process.env.CRM_CREATE_WEBHOOK_URL ? 'crm_legacy' : 'unconfigured',
+      contact_route_configured: partial,
+      completion_route_configured: complete,
+      upstream_connectivity_verified: false
+    });
+  }
   if (req.method !== 'POST') return error(res, 405, 'METHOD_NOT_ALLOWED', 'Use POST');
   let raw = req.body;
   if (typeof raw === 'string') {
