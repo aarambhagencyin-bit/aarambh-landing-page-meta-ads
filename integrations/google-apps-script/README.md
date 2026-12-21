@@ -1,5 +1,13 @@
 # Apply the Meta attribution filter to the existing Sheets script
 
+## Match the deployed website route
+
+The December 21 owner-pasted variant containing `SEND_LEAD_CAPI_FROM_SHEET = false` and `SEND_SHEET_QUALIFIED_EVENT = false` assumes an external CRM owns conversions. Production health currently reports `destination: google_sheets`, and this repository's `/api/lead` forwards to Apps Script without calling Meta. Using that variant on this route disables the server Lead and manual qualified signals. It also predates the current qualification columns and email formatting. Use this complete `Code.gs`, identified by the header `Sheets deployment: 2026-12-21-current-form`, and redeploy the existing Google web app. Its durable stamps and shared browser event ID prevent a second standard Lead on completion. No Vercel URL change is needed.
+
+This version retains the two previously configured owner recipients. The pasted variant's `NOTIFY_EMAILS = [NOTIFY_EMAIL]` alerts only the agency inbox. Recipient selection does not change the Google account used as the sender.
+
+After deployment, open the existing `/exec` URL with `?action=health` appended. It should return `script_version: "2026-12-21-current-form"` and `meta_lead_sender: "apps_script"`. This read-only check exposes no credentials/contact data and creates no Sheet row, email or Meta event. The normal URL without parameters retains its existing greeting for website connectivity checks.
+
 ## Current-form email and qualification update
 
 Both owner recipients remain `aarambhagency.in@gmail.com` and `daxjoshi4@gmail.com`. Alerts use display name **Aarambh Agency** and reply-to `aarambhagency.in@gmail.com`. The actual From account is the Google identity executing the deployment; these options do not impersonate another Gmail address. [MailApp options](https://developers.google.com/apps-script/reference/mail/mail-app), [web-app execution identity](https://developers.google.com/apps-script/guides/web).

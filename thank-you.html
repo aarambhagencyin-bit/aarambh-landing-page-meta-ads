@@ -3,11 +3,11 @@
   <head>
     <!-- =====================================================================
         AARAMBH AGENCY — THANK YOU / CONVERSION CONFIRMATION PAGE
-        Reuses style.css. The form fires its Lead event at Step 1; this page records PageView only.
+        Personalised next steps. This page never sends another Lead event.
         ===================================================================== -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Thank You | Aarambh Agency</title>
+    <title>Your next steps | Aarambh Agency</title>
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#24476B">
 
@@ -25,181 +25,102 @@
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- Shared Stylesheet -->
-    <link rel="stylesheet" href="style.css?v=web-kit-2026">
+    <link rel="stylesheet" href="style.css?v=mobile-brand-2026">
+    <link rel="stylesheet" href="thank-you.css?v=personal-review-2026">
+    <script src="thank-you.js?v=personal-review-2026" defer></script>
 
     <!-- Meta Pixel (Dataset ID 1740121744339013) - PageView only -->
     <!-- Meta tracking is enabled only for the current Meta paid-ad visit. -->
   <script src="assets/meta-pixel.js?v=meta-attribution-2026" defer></script>
   </head>
   <body class="ty-page">
-
-    <!-- Centered Top Brand Wordmark -->
+    <a class="skip-link" href="#main-content">Skip to next steps</a>
     <header class="ty-header" role="banner">
       <a href="index.html" class="ty-brand" aria-label="Aarambh Agency Home">
-        <img class="brand-logo-confirmation" data-brand-asset="full-logo-ink" src="assets/brand/logos/aarambh-logo-full-ink.svg" alt="Aarambh Marketing Agency" width="156" height="108">
+        <img class="brand-logo-confirmation" src="assets/brand/logos/aarambh-logo-navbar-ink.svg" alt="Aarambh" width="120" height="60">
+        <span class="ty-brand-tag">Marketing Agency</span>
       </a>
+      <span class="ty-header-note">Your free ads review</span>
     </header>
 
-    <!-- Main Confirmation Card -->
-    <main class="ty-main">
-      <section class="ty-card" id="ty-card" aria-labelledby="ty-title">
-
-        <!-- Left Column: Confirmation / Pending Fallback Action -->
-        <div class="ty-left">
-          <div class="success-icon" id="ty-icon-circle" aria-hidden="true">
-            <svg id="ty-icon-check" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-              <path class="tick" pathLength="1" d="M6 12.5l4 4 8-9"/>
-            </svg>
-            <svg class="ty-icon-svg" id="ty-icon-wa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
-              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
-            </svg>
-          </div>
-
-          <p class="ty-eyebrow" id="ty-eyebrow">THANK YOU</p>
-          <h1 class="ty-title" id="ty-title">Thanks for your interest.</h1>
-          <p class="ty-lead" id="ty-lead">
-            If you completed the form, we will follow up after receiving your details. You can also message us on WhatsApp.
+    <main class="ty-main" id="main-content" tabindex="-1">
+      <section class="ty-overview" id="ty-card" aria-labelledby="ty-title">
+        <div class="ty-intro">
+          <p class="ty-status">
+            <span class="ty-status-icon" aria-hidden="true">
+              <svg id="ty-icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" hidden><path d="m6 12 4 4 8-9"/></svg>
+              <svg id="ty-icon-wa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z"/></svg>
+            </span>
+            <span id="ty-eyebrow">Let's talk about your business</span>
           </p>
+          <h1 class="ty-title" id="ty-title">Your next chapter starts with a conversation.</h1>
+          <p class="ty-lead" id="ty-lead">Tell us about your business on WhatsApp. We'll help you see where your Facebook and Instagram ads could work harder.</p>
 
-          <div class="ty-actions">
-            <a href="https://wa.me/917016160667" id="thankyou-wa-btn" class="ty-wa-btn" target="_blank" rel="noopener noreferrer">
-              <svg class="ty-wa-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.28-1.65a11.88 11.88 0 0 0 5.78 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.47-8.42Zm-8.46 18.33h-.01a9.88 9.88 0 0 1-5.04-1.38l-.36-.21-3.73.98.99-3.63-.24-.37a9.85 9.85 0 0 1-1.51-5.28c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.84 9.84 0 0 1 2.9 7c0 5.45-4.44 9.88-9.9 9.88Zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.95 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.08-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z"/>
-              </svg>
-              <span id="ty-wa-label">Message us now on WhatsApp</span>
-            </a>
-
-            <a href="index.html" class="ty-back-link">Back to homepage</a>
+          <div class="ty-response">
+            <p class="ty-response-title" id="ty-response-title">A clearer plan. A useful first call.</p>
+            <p id="ty-response-detail">A free 30-minute conversation, with 3 ideas to improve your ads. No obligation.</p>
           </div>
+          <a href="https://wa.me/917016160667" id="thankyou-wa-btn" class="ty-wa-btn" target="_blank" rel="noopener noreferrer">
+            <svg class="ty-wa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z"/><path d="M9 7.5c.5 4 3 6.5 7 7l-1 2c-4.8-.5-8-3.7-8.5-8.5Z"/></svg>
+            <span id="ty-wa-label">Message us on WhatsApp</span>
+            <svg class="ty-cta-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+          </a>
+          <p class="ty-action-note" id="ty-action-note">Your message opens in WhatsApp for you to review and send.</p>
         </div>
 
-        <!-- Right Column: What Happens Next Panel -->
-        <aside class="ty-panel" aria-labelledby="ty-panel-title">
-          <div>
-            <h2 class="ty-panel-title" id="ty-panel-title">WHAT HAPPENS NEXT</h2>
-            <ol class="ty-steps">
-              <li class="ty-step">
-                <span class="ty-step-num" aria-hidden="true">1</span>
-                <div class="ty-step-body">
-                  <span class="ty-step-label" id="ty-step-1-label">We review your details</span>
-                  <span class="ty-step-time">Now</span>
-                </div>
-              </li>
-              <li class="ty-step">
-                <span class="ty-step-num" aria-hidden="true">2</span>
-                <div class="ty-step-body">
-                  <span class="ty-step-label" id="ty-step-2-label">We call you</span>
-                  <span class="ty-step-time" id="ty-step-2-time">Within 1 working day</span>
-                </div>
-              </li>
-              <li class="ty-step">
-                <span class="ty-step-num" aria-hidden="true">3</span>
-                <div class="ty-step-body">
-                  <span class="ty-step-label">You get 3 ways to improve your ads</span>
-                  <span class="ty-step-time">On the 30-minute call</span>
-                </div>
-              </li>
-            </ol>
+        <aside class="ty-brief" aria-labelledby="ty-brief-title">
+          <div class="ty-brief-heading">
+            <p class="ty-overline" id="ty-brief-eyebrow">A conversation with purpose</p>
+            <img src="assets/brand/logos/bindu-drop.svg" width="24" height="36" alt="" aria-hidden="true">
           </div>
-
-          <div class="ty-wait-box">
-            <span class="ty-wait-label">While you wait</span>
-            <a
-              href="https://www.instagram.com/aarambhagency.in"
-              class="ty-wait-link"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Follow @aarambhagency.in on Instagram ↗
-            </a>
-          </div>
+          <h2 id="ty-brief-title">Your business.<br>A fresh perspective.</h2>
+          <p class="ty-brief-note" id="ty-brief-note">We'll look at your business, your goals and the next move that makes sense for you.</p>
+          <dl class="ty-brief-details" id="ty-brief-details" hidden>
+            <div id="ty-brief-category-row" hidden><dt>Your business</dt><dd id="ty-brief-category"></dd></div>
+            <div id="ty-brief-focus-row" hidden><dt>Your focus</dt><dd id="ty-brief-focus"></dd></div>
+            <div id="ty-brief-timing-row" hidden><dt>When you'd like to start</dt><dd id="ty-brief-timing"></dd></div>
+          </dl>
+          <p class="ty-brief-close"><strong>30 minutes. 3 clear ideas.</strong><span>Practical advice for your next step.</span></p>
         </aside>
-
       </section>
+
+      <section class="ty-journey" aria-labelledby="ty-journey-title">
+        <div class="ty-journey-heading">
+          <h2 id="ty-journey-title">Here's what happens next</h2>
+          <p id="ty-journey-note">One conversation to see what's possible.</p>
+        </div>
+        <ol class="ty-next-steps">
+          <li>
+            <span class="ty-next-number" aria-hidden="true">01</span>
+            <p class="ty-next-time" id="ty-step-1-time">Before your call</p>
+            <h3 id="ty-step-1-label">We get to know your business</h3>
+            <p id="ty-step-1-detail">We look at the details you share, so the conversation starts with your business.</p>
+          </li>
+          <li>
+            <span class="ty-next-number" aria-hidden="true">02</span>
+            <p class="ty-next-time" id="ty-step-2-time">Within 1 working day of receiving your details</p>
+            <h3 id="ty-step-2-label">We connect on WhatsApp</h3>
+            <p id="ty-step-2-detail">Our team gets in touch to discuss your business and arrange your free review.</p>
+          </li>
+          <li>
+            <span class="ty-next-number" aria-hidden="true">03</span>
+            <p class="ty-next-time">On your free 30-minute call</p>
+            <h3>You get 3 ideas to move forward</h3>
+            <p>Clear ways to improve your ads, with room for your questions. No obligation to sign up.</p>
+          </li>
+        </ol>
+        <p class="ty-prep-note"><strong>One thing to think about:</strong> what is the most important result you want your ads to bring?</p>
+      </section>
+      <nav class="ty-page-links" aria-label="More from Aarambh"><a href="index.html">Back to homepage <span aria-hidden="true">↗</span></a><a href="privacy.html">Privacy Policy</a></nav>
     </main>
 
-    <!-- Minimal Footer -->
     <footer class="ty-footer" role="contentinfo">
-      <img class="brand-logo-footer" src="assets/brand/logos/aarambh-logo-full-light.svg" alt="Aarambh Marketing Agency" width="176" height="122">
-      <p class="brand-tagline footer-tagline">Every big story has an Aarambh.</p>
-      <p class="ty-footer-copy">© 2026 Aarambh Agency · India</p>
+      <div class="ty-footer-inner">
+        <img class="brand-logo-footer" src="assets/brand/logos/aarambh-logo-full-light.svg" alt="Aarambh Marketing Agency" width="176" height="122">
+        <p class="brand-tagline footer-tagline">Every big story has an Aarambh.</p>
+        <p class="ty-footer-copy">© 2026 Aarambh Agency<br>Ahmedabad, India</p>
+      </div>
     </footer>
-
-    <script>
-      (function initThankYouPage() {
-        const WHATSAPP_NUMBER = "917016160667";
-        const allowed = ["received", "partial_only", "queued", "failed"];
-        const urlStatus = new URLSearchParams(window.location.search).get("delivery");
-        let confirmation = null;
-        try {
-          const saved = JSON.parse(sessionStorage.getItem("aarambh_form_confirmation") || "null");
-          if (saved && typeof saved === "object") confirmation = saved;
-        } catch (e) {}
-        const status = allowed.includes(urlStatus) ? urlStatus
-          : confirmation && allowed.includes(confirmation.status) ? confirmation.status : "unknown";
-        const fullName = confirmation && typeof confirmation.full_name === "string"
-          ? confirmation.full_name.trim() : "";
-        const firstName = fullName.split(/\s+/)[0] || "";
-        const answers = confirmation && confirmation.qualification || {};
-
-        const card = document.getElementById("ty-card");
-        const iconCheck = document.getElementById("ty-icon-check");
-        const iconWa = document.getElementById("ty-icon-wa");
-        const eyebrow = document.getElementById("ty-eyebrow");
-        const title = document.getElementById("ty-title");
-        const lead = document.getElementById("ty-lead");
-        const waBtn = document.getElementById("thankyou-wa-btn");
-        const waLabel = document.getElementById("ty-wa-label");
-        const step1Label = document.getElementById("ty-step-1-label");
-        const step2Label = document.getElementById("ty-step-2-label");
-        const step2Time = document.getElementById("ty-step-2-time");
-
-        const pending = status !== "received";
-        if (pending) {
-          if (card) card.classList.add("is-pending");
-          if (iconCheck) iconCheck.setAttribute("hidden", "");
-          if (iconWa) iconWa.removeAttribute("hidden");
-          if (waLabel) waLabel.textContent = "Send Details on WhatsApp";
-          if (step1Label) step1Label.textContent = "Send us your details on WhatsApp";
-          if (step2Label) step2Label.textContent = "We review your details & call you";
-          if (step2Time) step2Time.textContent = "After we receive your message";
-        }
-
-        if (status === "received") {
-          if (eyebrow) eyebrow.textContent = "REQUEST RECEIVED";
-          if (title) title.textContent = firstName ? `Thank you, ${firstName}!` : "Thank you!";
-          if (lead) lead.textContent = "We received your details. Our team will review them and call you on WhatsApp within 1 working day.";
-        } else if (status === "partial_only") {
-          if (eyebrow) eyebrow.textContent = "CONTACT RECEIVED";
-          if (title) title.textContent = firstName ? `We have your number, ${firstName}.` : "We have your number.";
-          if (lead) lead.textContent = "Your contact details reached us, but we could not confirm delivery of your optional answers. Please send them on WhatsApp if you want us to review them now.";
-        } else if (status === "queued") {
-          if (eyebrow) eyebrow.textContent = "DELIVERY PENDING";
-          if (title) title.textContent = "Please send your details on WhatsApp.";
-          if (lead) lead.textContent = "We could not confirm that your details were saved. A copy is kept in this browser for retry. Please message us so we can follow up.";
-        } else {
-          if (eyebrow) eyebrow.textContent = "ONE STEP LEFT";
-          if (title) title.textContent = "Please send your details on WhatsApp.";
-          if (lead) lead.textContent = status === "failed"
-            ? "We could not save your form details. Please message us on WhatsApp so we can follow up."
-            : "If you completed the form, please message us on WhatsApp so we can confirm your request.";
-        }
-
-        const summary = [
-          ["Name", fullName],
-          ["WhatsApp", confirmation && confirmation.phone_e164 ? `+${confirmation.phone_e164}` : ""],
-          ["Business category", answers.business_category],
-          ["Main challenge", answers.pain_point],
-          ["Start timeline", answers.start_timeline],
-          ["Website", answers.website],
-          ["Instagram", answers.instagram]
-        ].filter((item) => item[1]);
-        const text = summary.length
-          ? "Hi Aarambh Agency, I filled out your form:\n" + summary.map(([label, value]) => `${label}: ${value}`).join("\n")
-          : "Hi Aarambh Agency, I would like to book a free call about Meta ads.";
-        if (waBtn) waBtn.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
-      })();
-    </script>
     <script src="assets/lead-queue.js" defer></script>
   </body>
-  </html>
+</html>

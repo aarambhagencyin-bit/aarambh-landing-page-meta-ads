@@ -4167,6 +4167,17 @@ body,
 .landing-page .site-header { position: relative; }
 .landing-page .site-header .header-container { min-height: 72px; padding-block: 6px; gap: 12px; }
 .landing-page .site-header .brand-logo { padding: 0; }
+.brand-mobile-tag { display: none; }
+@media (max-width: 767px) {
+  .landing-page .site-header .brand-logo { flex-direction: column; align-items: center; gap: 0; }
+  .landing-page .brand-logo-navbar { width: 96px; }
+  .landing-page .brand-mobile-tag {
+    display: block;
+    font: 600 11px/14px var(--font-body);
+    letter-spacing: 0.025em;
+    color: var(--muted);
+  }
+}
 .landing-page .brand-tagline { font-family: "Cormorant Garamond", Georgia, serif; }
 /* A few offer/outcome phrases get a readable parchment highlight. It wraps
    with the phrase on small screens instead of forcing an oversized line. */

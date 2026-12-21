@@ -66,10 +66,11 @@ for (const width of [360, 390, 768, 1440]) {
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         assert.equal(await page.locator('img[src*="logo.png"], img[src*="logo-white.png"]').count(), 0);
         assert.equal(await page.locator('.brand-placeholder').count(), 0);
-        const logos = await page.locator('img[src^="assets/brand/logos/"]').evaluateAll((images) =>
+        const logos = await page.locator('.brand-logo-navbar, .brand-logo-confirmation, .brand-logo-footer').evaluateAll((images) =>
           images.map((image) => ({ loaded: image.complete && image.naturalWidth > 0, width: image.getBoundingClientRect().width })));
         assert.ok(logos.length >= 2);
-        assert.ok(logos.every((logo) => logo.loaded && logo.width >= 120));
+        const minimumLogoWidth = width < 768 && file !== 'privacy.html' ? 96 : 120;
+        assert.ok(logos.every((logo) => logo.loaded && logo.width >= minimumLogoWidth));
         assert.equal(await page.locator('link[rel="manifest"]').getAttribute('href'), '/site.webmanifest');
         await page.screenshot({ path: `${output}/${file.replace('.html', '')}-${width}.png`, fullPage: file !== 'index.html', animations: 'disabled' });
       }
@@ -105,6 +106,9 @@ test('compact header scrolls away and mobile CTA icons stay beside their labels'
       });
       assert.equal(layout.headerPosition, 'relative');
       assert.ok(layout.headerHeight <= 74);
+      assert.equal(await page.locator('.brand-logo-navbar').evaluate((image) => image.getBoundingClientRect().width), 96);
+      assert.equal(await page.locator('.brand-mobile-tag').isVisible(), true);
+      assert.equal(await page.locator('.brand-mobile-tag').innerText(), 'Marketing Agency');
       assert.match(layout.headingFont, /Inter/);
       assert.match(layout.timerFont, /Inter/);
       assert.ok(layout.formHeight < 650, `contact form should fit comfortably: ${layout.formHeight}`);
@@ -116,6 +120,106 @@ test('compact header scrolls away and mobile CTA icons stay beside their labels'
       await page.waitForFunction(() => document.querySelector('.site-header').getBoundingClientRect().bottom < 0);
     } finally { await context.close(); }
   }
+});
+
+const reviewConfirmation = {
+  full_name: 'Dax Example', phone_e164: '917016160667', is_meta_ad_lead: false,
+  qualification: {
+    business_category: 'Clinic / Doctor / Healthcare',
+    pain_point: "Getting cheap leads that don't pick up or convert",
+    start_timeline: 'This month (15-30 days)',
+    website: 'https://example.com', instagram: '@example'
+  }
+};
+
+for (const status of ['received', 'partial_only', 'queued', 'failed', 'unknown']) {
+  test(`personal thank-you page accurately presents ${status} delivery without sending another enquiry`, async () => {
+    for (const width of [320, 1440]) {
+      const { context, page, submissions, pageViews, errors, missing } = await freshPage({
+        viewport: { width, height: 1000 }, reducedMotion: 'reduce'
+      });
+      try {
+        if (status !== 'unknown') {
+          await context.addInitScript((confirmation) => {
+            sessionStorage.setItem('aarambh_form_confirmation', JSON.stringify(confirmation));
+          }, { ...reviewConfirmation, status });
+        }
+        await page.goto(`${base}/thank-you.html${status === 'unknown' ? '' : '?delivery=' + status}`);
+        await page.evaluate(() => document.fonts.ready);
+        assert.equal(await page.locator('#ty-card').getAttribute('data-delivery'), status);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        assert.equal(await page.locator('.ty-wa-btn').count(), 1);
+        assert.match(await page.locator('#ty-title').evaluate((heading) => getComputedStyle(heading).fontFamily), /Inter/);
+        assert.equal(await page.evaluate(() => typeof window.fbq), 'undefined');
+        assert.deepEqual(submissions, []);
+        assert.deepEqual(pageViews, []);
+        assert.deepEqual(errors, []);
+        assert.deepEqual(missing, []);
+        assert.doesNotMatch(await page.title(), /Dax/);
+        assert.doesNotMatch(await page.locator('body').innerText(), /917016160667/);
+        const wa = new URL(await page.locator('#thankyou-wa-btn').getAttribute('href'));
+        assert.equal(wa.hostname, 'wa.me');
+        assert.equal(wa.pathname, '/917016160667');
+        if (status === 'unknown') {
+          assert.equal(await page.locator('#ty-brief-details').isVisible(), false);
+          assert.doesNotMatch(await page.locator('#ty-eyebrow').innerText(), /received|saved/i);
+        } else {
+          assert.match(await page.locator('#ty-title').innerText(), /Dax/);
+          assert.equal(await page.locator('#ty-brief-category').innerText(), 'Healthcare');
+          assert.equal(await page.locator('#ty-brief-focus').innerText(), 'Better-quality enquiries');
+          assert.equal(await page.locator('#ty-brief-timing').innerText(), 'This month · 15–30 days');
+          assert.match(wa.searchParams.get('text'), /Name: Dax Example/);
+          assert.match(wa.searchParams.get('text'), /WhatsApp: \+917016160667/);
+          assert.match(wa.searchParams.get('text'), /Website: https:\/\/example.com/);
+          assert.match(wa.searchParams.get('text'), /Instagram: @example/);
+          if (status === 'received' || status === 'partial_only') {
+            assert.equal(await page.locator('#ty-icon-check').isVisible(), true);
+            assert.match(await page.locator('#ty-response-detail').innerText(), /ending in 0667/);
+            assert.equal(await page.locator('#ty-step-2-time').innerText(), 'Within 1 working day');
+            assert.equal(await page.locator('#ty-icon-check path').evaluate((path) => getComputedStyle(path).animationName), 'none');
+          } else {
+            assert.equal(await page.locator('#ty-icon-check').isVisible(), false);
+            assert.match(await page.locator('#ty-step-2-time').innerText(), /receiving your details/);
+          }
+          if (status === 'received') {
+            assert.match(await page.locator('#ty-brief-note').innerText(), /details you shared/);
+            assert.match(await page.locator('#ty-step-1-detail').innerText(), /respond and buy/);
+          } else {
+            assert.match(await page.locator('#ty-brief-note').innerText(), /this browser/);
+            assert.match(await page.locator('#ty-lead').innerText(), /couldn’t confirm|haven’t confirmed/);
+          }
+        }
+        await page.screenshot({ path: `${output}/thank-you-${status}-${width}.png`, fullPage: true, animations: 'disabled' });
+      } finally { await context.close(); }
+    }
+  });
+}
+
+test('thank-you personalisation treats stored answers as text and tolerates invalid storage', async () => {
+  const { context, page, errors } = await freshPage({ viewport: { width: 320, height: 900 } });
+  try {
+    await context.addInitScript(() => {
+      if (!sessionStorage.getItem('aarambh_form_confirmation')) sessionStorage.setItem('aarambh_form_confirmation', JSON.stringify({
+        status: 'received', full_name: '<img/src=x/onerror=alert(1)>', phone_e164: 'invalid',
+        qualification: { business_category: '<svg/onload=alert(1)>', pain_point: 'A'.repeat(200), start_timeline: null }
+      }));
+    });
+    const dialogs = [];
+    page.on('dialog', async (dialog) => { dialogs.push(dialog.message()); await dialog.dismiss(); });
+    await page.goto(`${base}/thank-you.html?delivery=received`);
+    assert.match(await page.locator('#ty-title').innerText(), /<img/);
+    assert.match(await page.locator('#ty-brief-category').innerText(), /<svg/);
+    assert.equal(await page.locator('#ty-title img, #ty-brief-category svg').count(), 0);
+    assert.equal(await page.locator('#ty-brief-timing-row').isVisible(), false);
+    assert.match(await page.locator('#ty-response-detail').innerText(), /number you shared/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.evaluate(() => sessionStorage.setItem('aarambh_form_confirmation', '{invalid'));
+    await page.reload();
+    assert.equal(await page.locator('#ty-title').innerText(), 'Here’s what happens next.');
+    assert.equal(await page.locator('#ty-brief-details').isVisible(), false);
+    assert.deepEqual(dialogs, []);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
 });
 
 test('primary CTA emphasis is brief and stops when reduced motion is selected', async () => {

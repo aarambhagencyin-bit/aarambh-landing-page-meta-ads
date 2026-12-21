@@ -1,5 +1,7 @@
-// Replacement for the owner's supplied Code.gs. Attribution is gated at both
-// Meta send functions; saving, notifications and the existing Sheet remain active.
+// Sheets deployment: 2026-12-21-current-form.
+// /api/lead validates and forwards to this script; it does not send Lead CAPI.
+// Apps Script owns paid Lead and manual QualifiedLead delivery on this route.
+// Direct leads are saved and notified but never sent to Meta.
 const SHEET_NAME = 'Meta Ads Leads';
 const NOTIFY_EMAIL = 'aarambhagency.in@gmail.com';
 const NOTIFY_EMAILS = ['aarambhagency.in@gmail.com', 'daxjoshi4@gmail.com'];
@@ -136,6 +138,15 @@ function doPost(e) {
 }
 
 function doGet(e) {
+  // Public configuration/version only: no Sheet reads, emails or Meta events.
+  if (e && e.parameter && e.parameter.action === 'health') return json_({
+    script_version: '2026-12-21-current-form',
+    lead_destination: 'google_sheets',
+    meta_lead_sender: 'apps_script',
+    meta_qualified_sender: 'apps_script',
+    auto_qualified_enabled: AUTO_SEND_QUALIFIED_EVENT,
+    direct_meta_events: false
+  });
   if (e && e.parameter && e.parameter.action === 'recent') return json_(recentActivity_());
   return out_('Aarambh Meta Ads lead endpoint is live');
 }

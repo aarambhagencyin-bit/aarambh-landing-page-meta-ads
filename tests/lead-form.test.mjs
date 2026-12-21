@@ -202,6 +202,7 @@ test('booking CTAs target the new form and the thank-you scripts parse', () => {
   const inlineScripts = [...thanks.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
     .map((match) => match[1].trim()).filter(Boolean);
   for (const source of inlineScripts) new vm.Script(source);
+  new vm.Script(fs.readFileSync('thank-you.js', 'utf8'));
 });
 
 

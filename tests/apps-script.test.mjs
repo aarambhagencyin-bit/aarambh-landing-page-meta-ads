@@ -52,6 +52,20 @@ function appsScript(shared) {
 const contact = { lead_id: 'lead-1', event_id: 'event-1', full_name: 'Example Enquiry',
   whatsapp_number: '+919876543210', form_location: 'top', user_agent: 'test-browser' };
 
+test('Apps Script version check reveals only public routing and creates no lead, mail or Meta event', () => {
+  const app = appsScript();
+  const data = JSON.parse(app.context.doGet({ parameter: { action: 'health' } }).value);
+  assert.deepEqual(data, {
+    script_version: '2026-12-21-current-form', lead_destination: 'google_sheets',
+    meta_lead_sender: 'apps_script', meta_qualified_sender: 'apps_script',
+    auto_qualified_enabled: false, direct_meta_events: false
+  });
+  assert.equal(app.context.doGet().value, 'Aarambh Meta Ads lead endpoint is live');
+  assert.deepEqual(app.rows, []);
+  assert.deepEqual(app.emails, []);
+  assert.deepEqual(app.events, []);
+});
+
 for (const paid of [false, true]) test(`actual ${paid ? 'Meta UTM' : 'direct'} website snapshots pass through the API into one complete Sheet row with all seven supplied details`, async () => {
   const compiled = await build({ entryPoints: ['src/lead-capture/payload.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
   const { buildLeadPayload } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].contents).toString('base64')}`);
