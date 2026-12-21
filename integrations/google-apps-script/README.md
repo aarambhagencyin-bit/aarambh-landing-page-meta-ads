@@ -24,8 +24,8 @@ References: [Apps Script shared locks](https://developers.google.com/apps-script
 
 1. In the **existing** bound Apps Script project, replace the contents of its `Code.gs` with this complete file. Keep a copy of the old script for rollback. Do not add a second file with duplicate functions.
 2. Save. Keep existing Script Properties (`CAPI_TOKEN`, `PIXEL_ID`, optional `CAPI_TEST_CODE`) and the installed `onSheetEdit` trigger.
-3. Choose **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy** on the existing web-app deployment. Keep its access settings and URL. No change to `APPS_SCRIPT_URL` is needed.
-4. Deploy the accompanying website changes as well. The GitHub push remains blocked until a connected account has write permission.
+3. Choose **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy** on the existing web-app deployment. Use **Execute as: Me** and **Who has access: Anyone**, including unsigned-in visitors, so Vercel can reach it without Google login. Keep the same URL. No change to `APPS_SCRIPT_URL` is needed.
+4. Deploy accompanying website changes through the existing repository's `main` branch, which is connected to Vercel.
 
 Local regression tests mock Google services, email, and Meta. They cover repeated partial/full submissions, fresh executions with an empty cache, out-of-order delivery, later richer answers, missing legacy IDs, uncertain Meta responses, expiry of the safe retry window, distinct later enquiries, and once-per-stage notifications. No real Sheets rows or Meta events were created during these tests. `testCapi()` requires `CAPI_TEST_CODE` before sending a test event.
 

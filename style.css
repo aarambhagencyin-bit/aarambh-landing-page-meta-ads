@@ -4269,6 +4269,9 @@ body,
 .landing-page .form-input { min-height: 52px; }
 .landing-page .btn-submit { min-height: 54px; }
 .landing-page .btn-submit:disabled { opacity: 0.65; cursor: wait; }
+.landing-page .form-skip-action { display: block; width: 100%; min-height: 44px; margin-top: 12px; padding: 8px; text-align: center; }
+.landing-page .form-delivery-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border-subtle); }
+.landing-page .btn.btn-retry { border: 1px solid var(--neel); background: transparent; color: var(--neel); box-shadow: none; }
 .landing-page .form-consent { margin: 12px 0 0; font-size: 13px; line-height: 1.5; opacity: 1; color: var(--muted); }
 .landing-page .form-trust-badge { justify-content: center; background: transparent; border: 0; border-radius: 0; padding: 14px 0 0; margin-top: 18px; border-top: 1px solid var(--border-subtle); font-size: 13px; }
 .landing-page .form-trust-badge-icon { flex-basis: 20px; width: 20px; height: 20px; font-size: 12px; }

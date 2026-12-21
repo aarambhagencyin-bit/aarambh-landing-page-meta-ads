@@ -121,13 +121,18 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
     }
     const payload = buildPayload('step_1_partial', EMPTY_QUALIFICATION, null);
     setStep(2);
+    saveContactDetails(payload);
+  }
+
+  function saveContactDetails(payload: FormSubmission) {
     setSavingStepOne(true);
+    setNeedsWhatsApp(false);
     setNotice('Saving your contact details…');
     stepOneDelivery.current = sendWebhook(payload);
     void stepOneDelivery.current.then((result) => {
       setSavingStepOne(false);
-      setNotice(result.delivered ? '' : 'We could not reach the CRM yet. You can also message us on WhatsApp.');
-      if (!result.delivered) setNeedsWhatsApp(true);
+      setNotice('');
+      setNeedsWhatsApp(!result.delivered);
     });
   }
 
@@ -278,14 +283,20 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
             <button className="btn btn-cta btn-submit flex w-full items-center justify-center gap-2" type="submit" disabled={busy || savingStepOne}>
               {(busy || savingStepOne) && <Spinner />} <span className="btn-label">Book My Free Call</span><ButtonArrow />
             </button>
-            <button className="mt-3 w-full text-center text-sm font-semibold form-muted underline disabled:opacity-50" type="button"
+            <button className="form-skip-action text-sm font-semibold form-muted underline disabled:opacity-50" type="button"
               onClick={() => { void finishLead(true); }} disabled={busy || savingStepOne}>Skip &amp; Finish</button>
           </div>
         </form>
       )}
 
       {notice && <p className="mt-4 text-center text-sm form-muted" role="status" aria-live="polite">{notice}</p>}
-      {needsWhatsApp && <a className="btn btn-wa mt-3 flex w-full justify-center" href={whatsAppUrl} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>}
+      {needsWhatsApp && <div className="form-delivery-actions">
+        <button className="btn btn-retry" type="button" disabled={busy || savingStepOne}
+          onClick={() => { if (!busy && !savingStepOne) saveContactDetails(buildPayload('step_1_partial', EMPTY_QUALIFICATION, null)); }}>
+          Retry saving contact details
+        </button>
+        <a className="btn btn-wa" href={whatsAppUrl} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
+      </div>}
     </div>
   );
 }

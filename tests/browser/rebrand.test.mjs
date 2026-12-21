@@ -257,6 +257,41 @@ test('autofill in an extra hidden field cannot skip step two or silently discard
   }
 });
 
+test('failed contact saving offers spaced recovery actions without CRM wording, and retry keeps the same enquiry', async () => {
+  const { context, page } = await freshPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  const attempts = [];
+  let available = false;
+  await page.route('**/api/lead', async (route) => {
+    const payload = route.request().postDataJSON();
+    attempts.push(payload);
+    if (!available) return route.fulfill({ status: 502, json: { error: { code: 'SHEETS_REJECTED' } } });
+    return route.fulfill({ json: { lead_id: 'retry-test', lead_session_id: payload.lead_session_id,
+      saved_revision: payload.revision, status: payload.status } });
+  });
+  try {
+    await page.goto(base);
+    const form = page.locator('[data-lead-capture-root="top"]');
+    await form.locator('input[name="fullName"]').fill('Retry Review');
+    await form.locator('input[name="phone"]').fill('9876543210');
+    await form.getByRole('button', { name: 'Continue', exact: true }).click();
+    const retry = form.getByRole('button', { name: 'Retry saving contact details', exact: true });
+    await retry.waitFor();
+    assert.equal(attempts.length, 2);
+    assert.equal(await form.getByText(/CRM/).count(), 0);
+    const gap = await form.evaluate((root) => root.querySelector('.form-delivery-actions').getBoundingClientRect().top -
+      root.querySelector('.form-skip-action').getBoundingClientRect().bottom);
+    assert.ok(gap >= 23, `recovery actions need clear separation: ${gap}`);
+    available = true;
+    await retry.click();
+    await retry.waitFor({ state: 'detached' });
+    await page.waitForFunction(() => !document.querySelector('[data-lead-capture-root="top"] .btn-submit').disabled);
+    assert.equal(attempts.length, 3);
+    assert.equal(new Set(attempts.map((payload) => payload.lead_session_id)).size, 1);
+    assert.ok(attempts.every((payload) => payload.status === 'partial'));
+    assert.equal(await form.getByRole('link', { name: 'Send on WhatsApp', exact: true }).count(), 0);
+  } finally { await context.close(); }
+});
+
 for (const { skip, location } of [{ skip: false, location: 'top' }, { skip: true, location: 'top' }, { skip: false, location: 'main' }]) {
   test(`form validates, saves both revisions, and redirects (${location}, ${skip ? 'skip optional answers' : 'complete answers'})`, async () => {
     const { context, page, submissions, errors } = await freshPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
