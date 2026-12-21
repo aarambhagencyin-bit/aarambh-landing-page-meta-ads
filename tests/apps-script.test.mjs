@@ -8,6 +8,7 @@ import { build } from 'esbuild';
 
 function appsScript(shared) {
   const rows = shared?.rows || [], cache = new Map(), events = shared?.events || [], emails = shared?.emails || [];
+  let maxColumns = Math.max(26, ...rows.map(row => row.length));
   function range(r, c, height = 1, width = 1) {
     const result = {
       getValues: () => Array.from({ length: height }, (_, i) => Array.from({ length: width }, (_, j) => rows[r + i - 1]?.[c + j - 1] ?? '')),
@@ -23,6 +24,7 @@ function appsScript(shared) {
     return result;
   }
   const sheet = { getRange: range, getLastRow: () => rows.length,
+    getMaxColumns: () => maxColumns, insertColumnsAfter: (_, count) => { maxColumns += count; },
     getLastColumn: () => Math.max(0, ...rows.map((row) => row.length)), getName: () => 'Meta Ads Leads' };
   const context = vm.createContext({ console: { log() {}, error() {} },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
@@ -50,7 +52,7 @@ function appsScript(shared) {
 const contact = { lead_id: 'lead-1', event_id: 'event-1', full_name: 'Example Enquiry',
   whatsapp_number: '+919876543210', form_location: 'top', user_agent: 'test-browser' };
 
-test('actual website snapshots pass through the API into one complete Sheet row with all seven supplied details', async () => {
+for (const paid of [false, true]) test(`actual ${paid ? 'Meta UTM' : 'direct'} website snapshots pass through the API into one complete Sheet row with all seven supplied details`, async () => {
   const compiled = await build({ entryPoints: ['src/lead-capture/payload.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
   const { buildLeadPayload } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].contents).toString('base64')}`);
   const handler = createRequire(import.meta.url)('../api/lead.js');
@@ -69,8 +71,10 @@ test('actual website snapshots pass through the API into one complete Sheet row 
     website: 'https://example.test/', instagram: '@example' };
   const input = { sessionId: '11111111-1111-4111-8111-111111111111', step1EventId: '22222222-2222-4222-8222-222222222222',
     fullName: 'Full Form Review', phone: '9876543210', clientIp: null,
-    meta: { external_id: null, fbclid: null, fbc: null, fbp: null, client_user_agent: 'test-browser',
-      event_source_url: 'https://go.aarambhagency.in/', utms: { utm_source: null, utm_medium: null } } };
+    meta: { external_id: paid ? 'shared-visitor' : null, fbclid: paid ? 'actual-click' : null,
+      fbc: paid ? 'fb.1.123.actual-click' : null, fbp: paid ? 'fb.1.123.456' : null, client_user_agent: 'test-browser',
+      event_source_url: 'https://go.aarambhagency.in/',
+      utms: { utm_source: paid ? 'MetaAds' : null, utm_medium: paid ? 'MetaAds' : null, utm_campaign: paid ? 'campaign-name-can-change' : null } } };
   async function send(payload) {
     const res = { code: 200, setHeader() {}, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
     await handler({ method: 'POST', headers: {}, body: { ...payload, form_location: 'top' } }, res);
@@ -78,7 +82,8 @@ test('actual website snapshots pass through the API into one complete Sheet row 
   }
   try {
     await send(buildLeadPayload({ ...input, stage: 'step_1_partial', qualification: empty, qualifiedEventId: null }));
-    const completed = buildLeadPayload({ ...input, stage: 'step_2_completed', qualification, qualifiedEventId: null });
+    const completed = buildLeadPayload({ ...input, stage: 'step_2_completed', qualification,
+      qualifiedEventId: paid ? '33333333-3333-4333-8333-333333333333' : null });
     await send(completed); await send(completed);
     const cols = app.columns(), get = key => app.rows[1][cols[key] - 1];
     assert.equal(app.rows.length, 2);
@@ -89,7 +94,18 @@ test('actual website snapshots pass through the API into one complete Sheet row 
     assert.equal(get('ads_situation'), qualification.pain_point);
     assert.equal(get('start_timing'), qualification.start_timeline);
     assert.equal(get('website_or_instagram'), qualification.website + ' · ' + qualification.instagram);
-    assert.equal(app.events.length, 0);
+    assert.equal(get('website'), qualification.website);
+    assert.equal(get('instagram'), qualification.instagram);
+    assert.equal(get('lead_score'), '100');
+    assert.equal(get('lead_tier'), 'Tier A - Hot SQL');
+    assert.equal(get('send_meta_events'), String(paid));
+    assert.equal(app.events.length, paid ? 1 : 0);
+    if (paid) {
+      assert.equal(app.events[0].event_name, 'Lead');
+      assert.equal(app.events[0].event_id, input.step1EventId);
+      assert.equal(app.events[0].custom_data.utm_campaign, 'campaign-name-can-change');
+      assert.equal(app.events[0].user_data.fbc, input.meta.fbc);
+    }
     assert.equal(app.emails.length, 2); // one contact alert, one completion alert; retries do not resend
   } finally {
     if (previous.url === undefined) delete process.env.APPS_SCRIPT_URL; else process.env.APPS_SCRIPT_URL = previous.url;
@@ -124,6 +140,94 @@ test('Apps Script accepts the actual MetaAds/MetaAds link, deduplicates Lead, an
   app.qualify(); app.qualify();
   assert.deepEqual(app.events.map((event) => event.event_name), ['Lead', 'QualifiedLead_MetaAds']);
   assert.equal(app.rows.length, 2);
+});
+
+test('completion emails show current answers and numeric score, omit empty legacy fields, and notify both owners', () => {
+  const app = appsScript();
+  const website = 'https://example.test/' + 'portfolio/'.repeat(30);
+  const data = { ...contact, lead_stage: 'complete', utm_source: 'direct', utm_medium: 'none',
+    business_category: 'Clinic / Doctor / Healthcare', pain_point: 'High ad spend with poor ROI / ROAS',
+    start_timeline: 'This month (15-30 days)', website, instagram: '@example', lead_score: 75, lead_tier: 'untrusted tier' };
+  app.submit(data); app.submit(data);
+  const get = key => app.rows[1][app.columns()[key] - 1];
+  assert.equal(get('lead_score'), '75');
+  assert.equal(get('lead_tier'), 'Tier B - Warm MQL');
+  assert.equal(get('auto_score'), 'Warm');
+  assert.equal(get('website'), website);
+  assert.equal(get('instagram'), '@example');
+  assert.ok(get('website_or_instagram').endsWith('@example'));
+  assert.equal(get('send_meta_events'), 'false');
+  assert.equal(app.emails.length, 1);
+  const message = app.emails[0][0];
+  assert.equal(message.to, 'aarambhagency.in@gmail.com,daxjoshi4@gmail.com');
+  assert.equal(message.name, 'Aarambh Agency');
+  assert.equal(message.replyTo, 'aarambhagency.in@gmail.com');
+  assert.match(message.subject, /^\[Website\]/);
+  assert.ok(message.body.includes('Lead score: 75/100'));
+  assert.ok(message.body.includes('Lead tier: Tier B - Warm MQL'));
+  assert.ok(message.body.includes(website));
+  assert.ok(!/Ad budget:|Decision maker:|Goal:|\(Cold\)/.test(message.body));
+  app.qualify();
+  assert.equal(app.events.length, 0);
+});
+
+test('paid Meta partial counts once; updated qualified data retains real identifiers, campaign and numeric scoring', () => {
+  const app = appsScript();
+  const paid = { ...contact, utm_source: 'MetaAds', utm_medium: 'MetaAds', utm_campaign: 'any-changing-campaign',
+    utm_content: 'creative-7', ad_id: 'ad-123', adset_id: 'set-456', campaign_id: 'campaign-789',
+    external_id: 'visitor-123', client_ip: '192.0.2.1', fbp: 'fb.1.123.456', fbc: 'fb.1.123.actual-click',
+    page_url: 'https://go.aarambhagency.in/?utm_source=MetaAds&utm_medium=MetaAds&fbclid=actual-click', lead_score: 15 };
+  app.submit({ ...paid, lead_stage: 'partial' });
+  app.submit({ ...paid, lead_stage: 'complete', business_category: 'Coaching / EdTech / Agency',
+    pain_point: 'High ad spend with poor ROI / ROAS', start_timeline: 'This month (15-30 days)', lead_score: 90,
+    website: 'https://example.test/', instagram: '@example' });
+  assert.equal(app.rows.length, 2);
+  assert.equal(app.events.length, 1);
+  const lead = app.events[0];
+  assert.equal(lead.event_name, 'Lead');
+  assert.equal(lead.event_id, paid.event_id);
+  assert.equal(lead.user_data.ph[0], createHash('sha256').update('919876543210').digest('hex'));
+  assert.equal(lead.user_data.external_id[0], createHash('sha256').update(paid.external_id).digest('hex'));
+  assert.equal(lead.user_data.fbc, paid.fbc);
+  assert.equal(lead.user_data.fbp, paid.fbp);
+  assert.equal(lead.custom_data.utm_campaign, paid.utm_campaign);
+  assert.equal(lead.custom_data.lead_score, undefined);
+  app.qualify(); app.qualify();
+  assert.equal(app.events.length, 2);
+  const qualified = app.events[1];
+  assert.equal(qualified.event_name, 'QualifiedLead_MetaAds');
+  assert.equal(qualified.custom_data.lead_score, 90);
+  assert.equal(qualified.custom_data.lead_tier, 'Tier A - Hot SQL');
+  assert.equal(qualified.custom_data.campaign_id, paid.campaign_id);
+  assert.equal(qualified.custom_data.business_type, 'Coaching / EdTech / Agency');
+  assert.equal(app.emails.length, 2);
+  assert.match(app.emails[0][0].subject, /^\[Meta Ads\]/);
+});
+
+test('stored explicit Meta opt-out also blocks later qualified events despite paid-looking labels', () => {
+  const app = appsScript();
+  app.submit({ ...contact, lead_stage: 'complete', utm_source: 'MetaAds', utm_medium: 'MetaAds',
+    send_meta_events: false, is_meta_ad_lead: false, lead_score: 100 });
+  app.qualify();
+  assert.equal(app.events.length, 0);
+  assert.equal(app.rows[1][app.columns().send_meta_events - 1], 'false');
+});
+
+test('owner CAPI test helper requires test mode and never writes a Sheet row or sends emails', () => {
+  const app = appsScript();
+  let body;
+  app.context.UrlFetchApp.fetch = (_, options) => {
+    body = JSON.parse(options.payload);
+    return { getResponseCode: () => 200, getContentText: () => '{"events_received":1}' };
+  };
+  app.context.testCapi();
+  assert.equal(body.test_event_code, 'test-code');
+  assert.equal(body.data[0].event_name, 'Lead');
+  assert.ok(body.data[0].user_data.client_user_agent);
+  assert.equal(app.rows.length, 0);
+  assert.equal(app.emails.length, 0);
+  app.context.PropertiesService.getScriptProperties = () => ({ getProperty: () => '' });
+  assert.throws(() => app.context.testCapi(), /Set CAPI_TEST_CODE/);
 });
 
 test('Apps Script explicit opt-out blocks conversion requests and direct retries remain deduplicated without event_id', () => {

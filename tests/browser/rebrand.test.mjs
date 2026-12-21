@@ -257,7 +257,34 @@ test('autofill in an extra hidden field cannot skip step two or silently discard
   }
 });
 
-test('failed contact saving offers spaced recovery actions without CRM wording, and retry keeps the same enquiry', async () => {
+test('all qualification fields stay visible and Skip preserves valid answers already shared', async () => {
+  const { context, page, submissions } = await freshPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  try {
+    await page.goto(base);
+    const form = page.locator('[data-lead-capture-root="top"]');
+    await form.locator('input[name="fullName"]').fill('Optional Review');
+    await form.locator('input[name="phone"]').fill('9876543210');
+    await form.getByRole('button', { name: 'Continue', exact: true }).click();
+    await form.getByLabel('Business category', { exact: true }).waitFor();
+    assert.equal(await form.getByRole('combobox').count(), 3);
+    assert.equal(await form.getByLabel('Business website', { exact: true }).isVisible(), true);
+    await form.getByLabel('Business category', { exact: true }).selectOption({ index: 1 });
+    await form.getByLabel('What is your biggest challenge?', { exact: true }).selectOption({ index: 1 });
+    await form.getByLabel('Business website', { exact: true }).fill('example.test');
+    await form.getByLabel('Instagram handle', { exact: true }).fill('unfinished handle!');
+    await form.getByRole('button', { name: 'Skip & Finish', exact: true }).click();
+    await page.waitForURL('**/thank-you.html?delivery=received');
+    assert.equal(submissions.length, 2);
+    assert.equal(submissions[0].lead_session_id, submissions[1].lead_session_id);
+    const answers = Object.fromEntries(submissions[1].answers.map((answer) => [answer.question_id, answer.display_value]));
+    assert.equal(answers.business_category, 'Clinic / Doctor / Healthcare');
+    assert.equal(answers.pain_point, "Getting cheap leads that don't pick up or convert");
+    assert.equal(answers.website, 'https://example.test/');
+    assert.equal(answers.instagram, undefined);
+  } finally { await context.close(); }
+});
+
+for (const paid of [false, true]) test(`failed ${paid ? 'paid' : 'direct'} contact saving offers recovery without counting a Lead before confirmation`, async () => {
   const { context, page } = await freshPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   const attempts = [];
   let available = false;
@@ -269,7 +296,7 @@ test('failed contact saving offers spaced recovery actions without CRM wording, 
       saved_revision: payload.revision, status: payload.status } });
   });
   try {
-    await page.goto(base);
+    await page.goto(paid ? `${base}/?utm_source=MetaAds&utm_medium=MetaAds&utm_campaign=retry-check` : base);
     const form = page.locator('[data-lead-capture-root="top"]');
     await form.locator('input[name="fullName"]').fill('Retry Review');
     await form.locator('input[name="phone"]').fill('9876543210');
@@ -277,6 +304,7 @@ test('failed contact saving offers spaced recovery actions without CRM wording, 
     const retry = form.getByRole('button', { name: 'Retry saving contact details', exact: true });
     await retry.waitFor();
     assert.equal(attempts.length, 2);
+    assert.equal(await page.evaluate(() => (window.fbq?.queue || []).filter((event) => event[1] === 'Lead').length), 0);
     assert.equal(await form.getByText(/CRM/).count(), 0);
     const gap = await form.evaluate((root) => root.querySelector('.form-delivery-actions').getBoundingClientRect().top -
       root.querySelector('.form-skip-action').getBoundingClientRect().bottom);
@@ -288,6 +316,7 @@ test('failed contact saving offers spaced recovery actions without CRM wording, 
     assert.equal(attempts.length, 3);
     assert.equal(new Set(attempts.map((payload) => payload.lead_session_id)).size, 1);
     assert.ok(attempts.every((payload) => payload.status === 'partial'));
+    assert.equal(await page.evaluate(() => (window.fbq?.queue || []).filter((event) => event[1] === 'Lead').length), paid ? 1 : 0);
     assert.equal(await form.getByRole('link', { name: 'Send on WhatsApp', exact: true }).count(), 0);
   } finally { await context.close(); }
 });
@@ -310,7 +339,7 @@ for (const { skip, location } of [{ skip: false, location: 'top' }, { skip: true
       await top.getByRole('button', { name: 'Continue' }).click();
       await top.getByLabel('Business category', { exact: true }).waitFor();
       assert.equal(await progress.getAttribute('aria-valuenow'), '29');
-      assert.ok(await top.getByText('Help us prepare advice for your business. All details below are optional.').isVisible());
+      assert.ok(await top.getByText('These details help us understand your business and prepare your call. All fields are optional.').isVisible());
       await page.screenshot({ path: `${output}/form-step-two-${skip ? 'skip' : 'complete'}.png`, fullPage: false, animations: 'disabled' });
       if (!skip) {
         await top.locator(`#${location}-category`).selectOption({ index: 1 });
@@ -417,6 +446,7 @@ test('paid PageViews share browser/server IDs and contact capture refreshes late
     await top.locator('input[name="phone"]').fill('9876543210');
     await top.getByRole('button', { name: 'Continue' }).click();
     await top.getByLabel('Business category', { exact: true }).waitFor();
+    await top.locator('.btn-submit:not(:disabled)').waitFor();
     const browserLead = await page.evaluate(() => window.fbq.queue.find((item) => item[1] === 'Lead'));
     await top.getByRole('button', { name: 'Skip & Finish' }).click();
     await page.waitForURL('**/thank-you.html?**');
@@ -448,6 +478,7 @@ for (const { query, paid } of [
       await top.locator('input[name="phone"]').fill('9876543210');
       await top.getByRole('button', { name: 'Continue' }).click();
       await top.getByLabel('Business category', { exact: true }).waitFor();
+      await top.locator('.btn-submit:not(:disabled)').waitFor();
       const leads = await page.evaluate(() => (window.fbq?.queue || []).filter((event) => event[1] === 'Lead').length);
       assert.equal(leads, paid ? 1 : 0);
       assert.equal(await page.locator('script[src*="connect.facebook.net"]').count(), paid ? 1 : 0);

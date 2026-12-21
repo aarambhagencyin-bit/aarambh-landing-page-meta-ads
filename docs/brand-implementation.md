@@ -26,6 +26,8 @@ The landing header scrolls normally with the page, measuring 69px on phones and 
 
 The form has one introduction per step, a compact progress bar, 24px between field groups, 8px between labels and inputs, and a quiet trust footer. Step two uses native dropdowns for category, challenge and timing, with the same answer values, scoring and payloads. Its optional status and Skip & Finish action remain visible. Consent stays directly below Continue. CTA labels and fixed-size arrow icons occupy separate flex items, so an icon cannot wrap onto its own line. The hero CTA is also visible on desktop. Primary actions receive two short halo pulses on entering view, totaling 2.3 seconds; reduced motion disables them, including live preference changes.
 
+All five qualification fields stay visible, as requested by the owner. Challenge/timing labels are shorter while stored answer values stay consistent with scoring. Website and Instagram share one desktop row and stack on phones. Skipping retains valid supplied answers. The current Apps Script update stores canonical fields and scoring and replaces empty legacy email rows; it must be published separately in Google.
+
 ## Integrated original assets
 
 `Aarambh-Web-Kit.zip` resolves all pending logo assets. The ZIP README/CSS are reference material; their sample domains, alternate hero copy, global styling and button shadow do not replace the owner's approved layout or accessible button treatment.

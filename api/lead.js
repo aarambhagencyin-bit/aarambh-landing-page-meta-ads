@@ -232,6 +232,7 @@ function sheetsPayload(lead, req, location) {
     instagram: answers.instagram || '',
     lead_score: lead.scoring.lead_score,
     lead_tier: lead.scoring.lead_tier,
+    is_qualified: lead.scoring.is_qualified,
     form_location: location === 'main' ? 'main' : 'top',
     page_url: lead.meta_capi_data.event_source_url,
     submitted_at: lead.revision === 1 ? '' : lead.submitted_at,
@@ -270,7 +271,7 @@ async function forwardToSheets(data, res) {
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(data),
       redirect: 'follow',
-      signal: AbortSignal.timeout(7000)
+      signal: AbortSignal.timeout(20000)
     });
     const receipt = (await upstream.text()).trim();
     if (!upstream.ok || !['ok', 'ignored'].includes(receipt)) {

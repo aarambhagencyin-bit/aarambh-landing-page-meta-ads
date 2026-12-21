@@ -51,9 +51,10 @@ async function post(payload: FormSubmission): Promise<LeadReceipt | undefined> {
   const response = await fetch(webhookUrl(), {
     method: 'POST',
     mode: 'same-origin',
+    keepalive: true,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(9000)
+    signal: AbortSignal.timeout(25000)
   });
   if (!response.ok) throw new Error('CRM webhook rejected the lead');
   const body: unknown = await response.json();

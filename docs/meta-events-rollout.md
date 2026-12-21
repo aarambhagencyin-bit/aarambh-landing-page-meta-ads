@@ -25,6 +25,10 @@ For connection debugging, `/api/lead?action=health` reports configured routing w
 
 ## Verify without inflating live results
 
+Current-form updates add separate qualification/profile columns, numeric scores and tiers, campaign/ad IDs, and stored Meta eligibility. Replace and redeploy `Code.gs` to enable them. Both owner inboxes remain recipients; the actual sender follows the deployment's Google execution account. Display name/reply-to do not change that account. Completion messages omit the old unanswered budget/goal/decision questions. Direct/other website alerts carry `[Website]`, which is an email label rather than a Meta event.
+
+Direct enquiries send neither browser Meta events nor Apps Script Lead, qualified, or PageView events. Explicit false eligibility is also retained in the Sheet for later manual qualification. Meta partial events use real contact/cookie/visitor data and attribution, while qualification scores are withheld until answers exist. Completion updates the row and emails without a second Lead; updated scoring is available in the separate manual qualified event. Live paid testing must use Meta Test Events / `CAPI_TEST_CODE`; automated regression tests mock Meta and do not add campaign conversions.
+
 Use Events Manager → the matching dataset → **Test events**. Copy its server test-event code into Apps Script **Project Settings → Script Properties → `CAPI_TEST_CODE`**. Use the Test Events browser-opening flow for the browser signal. Merely setting the server property does not place ordinary browser visits in test mode. Test using your own valid contact information and label the name as a test, since a test submission still writes to Sheets and can send the normal alert emails. [Meta test-event instructions](https://developers.facebook.com/documentation/ads-commerce/conversions-api/using-the-api).
 
 | Action | Expected result |

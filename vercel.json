@@ -8,6 +8,7 @@
       "includeFiles": "server/lead-scoring.cjs"
     },
     "api/lead.js": {
+      "maxDuration": 30,
       "includeFiles": "server/lead-scoring.cjs"
     }
   }

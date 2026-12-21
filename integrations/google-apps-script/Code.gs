@@ -25,7 +25,9 @@ const HEADERS = [
   'decision_maker','website_or_instagram','auto_score','lead_id','lead_stage','fbp','fbc','external_id',
   'user_agent','client_ip','qualified_sent_at','meta_lead_sent_at',
   'meta_lead_event_id','meta_lead_event_time','qualified_event_id','qualified_event_time',
-  'owner_partial_notified_at','owner_complete_notified_at','confirmation_sent_at'
+  'owner_partial_notified_at','owner_complete_notified_at','confirmation_sent_at',
+  'business_category','pain_point','start_timeline','website','instagram','lead_score','lead_tier','is_qualified',
+  'ad_id','adset_id','campaign_id','is_meta_ad_lead','send_meta_events'
 ];
 
 function doPost(e) {
@@ -46,21 +48,32 @@ function doPost(e) {
     const budget = str_(data.ad_budget, 40);
     const email = cleanEmail_(data.email);
     const priority = isPartial ? '' : priority_(budget);
-    const score = isPartial ? '' : score_(data, priority);
+    const formScore = formScore_(data.lead_score);
+    const formTier = formScore == null ? '' : formTier_(formScore);
+    const score = isPartial ? '' : formScore == null ? score_(data, priority) : formScore >= 80 ? 'Hot' : formScore >= 50 ? 'Warm' : 'Cold';
+    const category = str_(data.business_category || data.business_type, 120);
+    const challenge = str_(data.pain_point || data.ads_situation, 256);
+    const timing = str_(data.start_timeline || data.start_timing, 100);
+    const website = str_(data.website, 2048), instagram = str_(data.instagram, 40);
     const row = {
       timestamp: Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss'),
-      full_name: name, whatsapp_number: phone, business_type: str_(data.business_type, 60),
+      full_name: name, whatsapp_number: phone, business_type: category,
       ad_budget: budget, lead_priority: priority, form_location: str_(data.form_location, 20),
       utm_source: str_(data.utm_source, 100), utm_medium: str_(data.utm_medium, 100),
-      utm_campaign: str_(data.utm_campaign, 150), utm_content: str_(data.utm_content, 150),
-      utm_term: str_(data.utm_term, 150), fbclid: str_(data.fbclid, 300),
-      page_url: str_(data.page_url, 300), submitted_at: str_(data.submitted_at, 40), email: email,
-      business_name_city: str_(data.business_name_city, 120), ads_situation: str_(data.ads_situation, 60),
-      main_goal: str_(data.main_goal, 80), start_timing: str_(data.start_timing, 40),
-      decision_maker: str_(data.decision_maker, 60), website_or_instagram: str_(data.website_or_instagram, 150),
+      utm_campaign: str_(data.utm_campaign, 256), utm_content: str_(data.utm_content, 256),
+      utm_term: str_(data.utm_term, 256), fbclid: str_(data.fbclid, 512),
+      page_url: str_(data.page_url, 2048), submitted_at: str_(data.submitted_at, 40), email: email,
+      business_name_city: str_(data.business_name_city, 120), ads_situation: challenge,
+      main_goal: str_(data.main_goal, 80), start_timing: timing,
+      decision_maker: str_(data.decision_maker, 60), website_or_instagram: str_(data.website_or_instagram || [website, instagram].filter(Boolean).join(' · '), 2200),
       auto_score: score, lead_id: leadId, lead_stage: isPartial ? 'Partial' : 'Complete',
-      fbp: str_(data.fbp, 200), fbc: str_(data.fbc, 300), external_id: str_(data.external_id, 100),
-      user_agent: str_(data.user_agent, 300), client_ip: str_(data.client_ip, 128), qualified_sent_at: ''
+      business_category: category, pain_point: challenge, start_timeline: timing, website: website, instagram: instagram,
+      lead_score: formScore == null ? '' : String(formScore), lead_tier: formTier,
+      is_qualified: formScore == null ? '' : String(formScore >= 80),
+      ad_id: str_(data.ad_id, 100), adset_id: str_(data.adset_id, 100), campaign_id: str_(data.campaign_id, 100),
+      is_meta_ad_lead: String(isMetaAdLead_(data)), send_meta_events: String(isMetaAdLead_(data)),
+      fbp: str_(data.fbp, 512), fbc: str_(data.fbc, 512), external_id: str_(data.external_id, 100),
+      user_agent: str_(data.user_agent, 512), client_ip: str_(data.client_ip, 128), qualified_sent_at: ''
     };
     const sheet = getSheet_();
     const cols = ensureHeaders_(sheet);
@@ -95,7 +108,7 @@ function doPost(e) {
     if (isPartial) {
       if (NOTIFY_ON_PARTIAL && !wasComplete && !stored_(sheet, cols, rowNumber, 'owner_partial_notified_at')) {
         try {
-          notifyOwners_('[Meta Ads] New partial lead: ' + name + ' (form not finished)',
+          notifyOwners_(sourceLabel_(eventData) + ' New partial lead: ' + name + ' (form not finished)',
             name + '\n' + phone + '\n\nThey have entered name + WhatsApp number but have not finished the form yet.' +
             '\nIf they finish it, the same sheet row is completed and you get a second email.' +
             '\n\nSource: ' + (row.utm_source || '-') + ' / ' + (row.utm_campaign || '-') + '\nPage: ' + (row.page_url || '-'));
@@ -109,12 +122,8 @@ function doPost(e) {
     }
     if (NOTIFY_EMAILS.length && !stored_(sheet, cols, rowNumber, 'owner_complete_notified_at')) {
       try {
-        notifyOwners_('[Meta Ads] ' + (score === 'Hot' ? '🔥 ' : '') + (isNewRow ? 'New lead: ' : 'Form completed: ') + name,
-          name + '  (' + score + ')\n' + phone + (email ? '\n' + email : '') +
-          '\n\nBusiness: ' + row.business_type + ' | ' + row.business_name_city +
-          '\nMeta ads now: ' + row.ads_situation + '\nGoal: ' + row.main_goal +
-          '\nAd budget: ' + budget + ' (' + priority + ')' + '\nStart: ' + row.start_timing +
-          '\nDecides: ' + row.decision_maker + (row.website_or_instagram ? '\nWebsite / Instagram: ' + row.website_or_instagram : ''));
+        notifyOwners_(sourceLabel_(eventData) + ' ' + (score === 'Hot' ? '🔥 ' : '') + (isNewRow ? 'New lead: ' : 'Form completed: ') + name,
+          completionEmail_(eventData));
         stampStored_(sheet, cols, rowNumber, 'owner_complete_notified_at');
       } catch (err) { console.error('Email error: ' + err); }
     }
@@ -185,7 +194,39 @@ function score_(d, priority) {
   return ((priority === 'Medium' || priority === 'High') && /^(this week|this month)$/i.test(str_(d.start_timing, 40)) &&
     /^(yes|together with a partner)$/i.test(str_(d.decision_maker, 60))) ? 'Hot' : 'Cold';
 }
-function notifyOwners_(subject, body) { if (NOTIFY_EMAILS.length) MailApp.sendEmail(NOTIFY_EMAILS.join(','), subject, body); }
+function formScore_(value) {
+  if (value == null || String(value).trim() === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 && number <= 100 ? Math.round(number) : null;
+}
+function formTier_(score) { return score >= 80 ? 'Tier A - Hot SQL' : score >= 50 ? 'Tier B - Warm MQL' : 'Tier C - Low Intent'; }
+function sourceLabel_(data) { return isMetaAdLead_(data) ? '[Meta Ads]' : '[Website]'; }
+function completionEmail_(d) {
+  const lines = [String(d.full_name || ''), String(d.whatsapp_number || '')];
+  const add = (label, value) => { if (value != null && String(value).trim() && String(value).toLowerCase() !== 'none') lines.push(label + ': ' + value); };
+  if (d.email) lines.push(d.email);
+  lines.push('');
+  add('Business category', d.business_category || d.business_type);
+  add('Business and city', d.business_name_city);
+  add('Main challenge', d.pain_point || d.ads_situation);
+  add('Start time', d.start_timeline || d.start_timing);
+  add('Website', d.website);
+  add('Instagram', d.instagram);
+  if (!d.website && !d.instagram) add('Website / Instagram', d.website_or_instagram);
+  // Older forms can still supply these; blank legacy questions are omitted.
+  add('Goal', d.main_goal); add('Ad budget', d.ad_budget); add('Decision maker', d.decision_maker);
+  const score = formScore_(d.lead_score);
+  if (score != null) { add('Lead score', score + '/100'); add('Lead tier', formTier_(score)); }
+  else add('Legacy budget/timing rating', d.auto_score);
+  lines.push('');
+  add('Source', d.utm_source || 'direct'); add('Campaign', d.utm_campaign); add('Page', d.page_url);
+  lines.push('', 'Form completed. This enquiry updates the same contact row.');
+  return lines.join('\n');
+}
+function notifyOwners_(subject, body) {
+  if (NOTIFY_EMAILS.length) MailApp.sendEmail({ to: NOTIFY_EMAILS.join(','), subject: subject, body: body,
+    name: 'Aarambh Agency', replyTo: NOTIFY_EMAIL || undefined });
+}
 function sendConfirmationEmail_(to, name) {
   const first = String(name || '').trim().split(/\s+/)[0] || 'there';
   MailApp.sendEmail({ to: to, subject: 'We have your details, ' + first + ' | Aarambh Agency',
@@ -203,8 +244,15 @@ function out_(msg) { return ContentService.createTextOutput(msg); }
 function getSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sh = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
-  if (sh.getLastRow() === 0) sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+  if (sh.getLastRow() === 0) {
+    ensureSheetWidth_(sh, HEADERS.length);
+    sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+  }
   return sh;
+}
+function ensureSheetWidth_(sh, width) {
+  const current = sh.getMaxColumns();
+  if (current < width) sh.insertColumnsAfter(current, width - current);
 }
 function findRowByLeadId_(sh, cols, leadId) {
   if (!leadId || !cols['lead_id'] || sh.getLastRow() < 2) return 0;
@@ -225,7 +273,12 @@ function ensureHeaders_(sh) {
   let lastCol = Math.max(sh.getLastColumn(), 1);
   const head = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h).trim()), map = {};
   head.forEach((h, i) => { if (h && !map[h]) map[h] = i + 1; });
-  HEADERS.forEach(h => { if (!map[h]) { lastCol++; sh.getRange(1, lastCol).setValue(h).setFontWeight('bold'); map[h] = lastCol; } });
+  const missing = HEADERS.filter(h => !map[h]);
+  if (missing.length) {
+    ensureSheetWidth_(sh, lastCol + missing.length);
+    sh.getRange(1, lastCol + 1, 1, missing.length).setValues([missing]).setFontWeight('bold');
+    missing.forEach((h, index) => { map[h] = lastCol + index + 1; });
+  }
   return map;
 }
 function findLeadCol_(sh) {
@@ -250,6 +303,21 @@ function sha256_(v) {
   const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(v), Utilities.Charset.UTF_8);
   return bytes.map(b => ('0' + (b & 0xFF).toString(16)).slice(-2)).join('');
 }
+function metaCustomData_(d, extra) {
+  const result = { service: SERVICE_NAME, business_type: d.business_category || d.business_type || '', ...extra };
+  const score = formScore_(d.lead_score);
+  // Contact capture alone is not a quality judgement. Qualification data is
+  // included only when those answers are available, without another Lead send.
+  if (String(d.lead_stage || extra.lead_stage || '').toLowerCase() !== 'partial') {
+    if (score != null) { result.lead_score = score; result.lead_tier = formTier_(score); }
+    else if (d.auto_score) result.lead_score = d.auto_score;
+  }
+  ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'ad_id', 'adset_id', 'campaign_id'].forEach(key => {
+    const value = str_(d[key], 256);
+    if (value && value.toLowerCase() !== 'none') result[key] = value;
+  });
+  return result;
+}
 function sendCapi_(d, priority, score, stage) {
   if (!isMetaAdLead_(d)) return false;
   const props = PropertiesService.getScriptProperties(), token = props.getProperty('CAPI_TOKEN'), pixelId = props.getProperty('PIXEL_ID');
@@ -267,7 +335,7 @@ function sendCapi_(d, priority, score, stage) {
   if (d.external_id) user.external_id = [sha256_(String(d.external_id))];
   const body = { data: [{ event_name: 'Lead', event_time: Number(d.event_time) || Math.floor(Date.now() / 1000), event_id: String(d.event_id),
     event_source_url: String(d.page_url || ''), action_source: 'website', user_data: user,
-    custom_data: { service: SERVICE_NAME, business_type: d.business_type || '', lead_priority: priority || '', lead_score: score || '', lead_stage: stage || '' } }] };
+    custom_data: metaCustomData_(d, { lead_priority: priority || '', lead_rating: score || '', lead_stage: stage || '' }) }] };
   const testCode = props.getProperty('CAPI_TEST_CODE'); if (testCode) body.test_event_code = testCode;
   const res = UrlFetchApp.fetch('https://graph.facebook.com/' + CAPI_VERSION + '/' + pixelId + '/events?access_token=' + encodeURIComponent(token),
     { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
@@ -328,7 +396,7 @@ function sendQualifiedCapi_(d) {
   const hasUa = !!d.user_agent;
   const event = { event_name: QUALIFIED_EVENT_NAME, event_time: Number(d.event_time) || Math.floor(Date.now() / 1000),
     event_id: d.event_id || ('qualified_' + sha256_(phone).slice(0, 24)), action_source: hasUa ? 'website' : 'other', user_data: user,
-    custom_data: { service: SERVICE_NAME, business_type: d.business_type || '', lead_priority: d.lead_priority || '', lead_score: d.auto_score || '', lead_status: 'qualified' } };
+    custom_data: metaCustomData_(d, { lead_priority: d.lead_priority || '', lead_rating: d.auto_score || '', lead_status: 'qualified' }) };
   if (hasUa) event.event_source_url = d.page_url || SITE_URL;
   const body = { data: [event] };
   const testCode = props.getProperty('CAPI_TEST_CODE'); if (testCode) body.test_event_code = testCode;
@@ -344,8 +412,10 @@ function createQualifiedTrigger() {
 }
 function testCapi() {
   if (!PropertiesService.getScriptProperties().getProperty('CAPI_TEST_CODE')) throw new Error('Set CAPI_TEST_CODE before running the test to avoid a live test lead.');
-  sendCapi_({ event_id: 'test_' + Date.now(), full_name: 'Test Lead', whatsapp_number: '+919876543210',
-    utm_source: 'MetaAds', utm_medium: 'MetaAds', page_url: 'https://example.com', business_type: 'Real estate' }, 'Medium', 'Hot', 'Complete');
+  sendCapi_({ event_id: 'test_' + Date.now(), full_name: 'Aarambh Test', whatsapp_number: '+917016160667',
+    utm_source: 'MetaAds', utm_medium: 'MetaAds', utm_campaign: 'owner-test-events',
+    page_url: SITE_URL, user_agent: 'Aarambh Apps Script Test Events diagnostic',
+    business_type: 'Coaching / EdTech / Agency' }, '', '', 'Partial');
 }
 function setupSheet() {
   const sh = getSheet_(), cols = ensureHeaders_(sh); ensureLeadColumn_(sh);

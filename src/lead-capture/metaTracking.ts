@@ -90,10 +90,12 @@ export function fetchClientIp(): Promise<string | null> {
   return clientIpRequest;
 }
 
-export function fireStep1LeadEvent(eventId: string, tracking: MetaTracking): void {
+export function fireStep1LeadEvent(eventId: string, tracking: MetaTracking): boolean {
   if (isMetaAdVisit(tracking.utms) && typeof window.fbq === 'function') {
     window.fbq('track', 'Lead', {}, { eventID: eventId });
+    return true;
   }
+  return false;
 }
 
 declare global {
