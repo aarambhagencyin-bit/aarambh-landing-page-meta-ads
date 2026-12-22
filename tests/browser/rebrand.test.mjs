@@ -448,8 +448,8 @@ test('a rejected final snapshot stays visible and retries with the identical rev
   await page.route('**/api/lead', async (route) => {
     const body = route.request().postData();
     const payload = JSON.parse(body);
-    if (payload.revision === 2) finalBodies.push(body);
-    if (payload.revision === 2 && finalBodies.length === 1) {
+    if (payload.revision === 1) finalBodies.push(body);
+    if (payload.revision === 1 && finalBodies.length === 1) {
       return route.fulfill({ status: 409, json: { error: {
         code: 'REVISION_CONFLICT', message: 'CRM revision conflict'
       } } });
@@ -508,7 +508,7 @@ for (const { skip, location } of [{ skip: false, location: 'top' }, { skip: true
       }
       await page.waitForURL('**/thank-you.html?**');
       assert.equal(submissions.length, 1);
-      assert.deepEqual(submissions.map((p) => p.revision), [2]);
+      assert.deepEqual(submissions.map((p) => p.revision), [1]);
       assert.equal(submissions[0].form_location, location);
       assert.equal(submissions[0].answers.length, skip ? 0 : 5);
       assert.equal(new URL(page.url()).searchParams.get('delivery'), 'received');

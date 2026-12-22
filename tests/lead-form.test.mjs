@@ -97,7 +97,7 @@ test('payload carries a versioned answer snapshot and event IDs', () => {
     qualification: { ...empty, business_category: 'Clinic / Doctor / Healthcare' },
     meta, clientIp: null
   });
-  assert.equal(completed.revision, 2);
+  assert.equal(completed.revision, 1);
   assert.equal(completed.status, 'complete');
   assert.deepEqual(completed.answers[0], {
     question_id: 'business_category', label: 'Business category', type: 'single_select',

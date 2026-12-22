@@ -11,7 +11,7 @@ const qualifiedEventId = '33333333-3333-4333-8333-333333333333';
 const base = {
   schema_version: 2,
   form_id: 'meta_ads_landing', form_version: '1',
-  lead_session_id: sessionId, revision: 2, status: 'complete', step_id: 'qualification',
+  lead_session_id: sessionId, revision: 1, status: 'complete', step_id: 'qualification',
   submitted_at: '2026-12-19T00:00:00.000Z',
   contact: { full_name: 'Ramesh Patel', phone_e164: '+919876543210' },
   answers: [],
@@ -84,14 +84,14 @@ test('completed lead forwards a stable idempotency key and returns the CRM recei
   const retry = await submit(base);
   assert.equal(first.statusCode, 201);
   assert.deepEqual(first.body, {
-    lead_id: 'crm-123', lead_session_id: sessionId, saved_revision: 2, status: 'complete'
+    lead_id: 'crm-123', lead_session_id: sessionId, saved_revision: 1, status: 'complete'
   });
   assert.deepEqual(retry.body, first.body);
   assert.equal(calls[0].url, process.env.CRM_LEAD_UPSERT_URL);
   assert.equal(calls[0].options.headers.Authorization, 'Bearer test-only-token');
   assert.equal(calls[0].options.headers.Origin, 'https://go.aarambhagency.in');
   assert.equal(calls[0].options.headers['X-Form-Origin'], 'https://go.aarambhagency.in');
-  assert.equal(calls[0].options.headers['Idempotency-Key'], `${sessionId}:2`);
+  assert.equal(calls[0].options.headers['Idempotency-Key'], `${sessionId}:1`);
   assert.equal(calls[0].options.headers['Idempotency-Key'], calls[1].options.headers['Idempotency-Key']);
   assert.equal(calls[0].options.body, calls[1].options.body);
   assert.equal(calls[0].lead.scoring.lead_score, 15);
@@ -170,7 +170,7 @@ test('CRM and Google Sheets both acknowledge each revision; a Sheets failure ret
   assert.equal(sheetCalls[0].lead_id, sheetCalls[1].lead_id);
   assert.equal(sheetCalls[0].send_meta_events, false);
   assert.equal(sheetCalls[0].is_meta_ad_lead, true);
-  const completed = await submit({ ...base, revision: 2, status: 'complete',
+  const completed = await submit({ ...base, revision: 1, status: 'complete',
     step_id: 'qualification', answers: tierAAnswers,
     meta_capi_data: { ...base.meta_capi_data, step2_qualified_event_id: qualifiedEventId } });
   assert.equal(completed.statusCode, 200);
@@ -190,7 +190,7 @@ test('completed snapshot recomputes Tier A score and preserves all answers', asy
   };
   await submit(base);
   const completed = {
-    ...base, revision: 2, status: 'complete', step_id: 'qualification',
+    ...base, revision: 1, status: 'complete', step_id: 'qualification',
     answers: tierAAnswers,
     meta_capi_data: { ...base.meta_capi_data, step2_qualified_event_id: qualifiedEventId },
     scoring: { lead_score: 0, lead_tier: 'Tier C - Low Intent', is_qualified: false }
@@ -198,10 +198,10 @@ test('completed snapshot recomputes Tier A score and preserves all answers', asy
   const res = await submit(completed);
   assert.equal(res.statusCode, 200);
   assert.deepEqual(res.body, {
-    lead_id: 'crm-123', lead_session_id: sessionId, saved_revision: 2, status: 'complete'
+    lead_id: 'crm-123', lead_session_id: sessionId, saved_revision: 1, status: 'complete'
   });
   assert.equal(calls[1].lead.lead_session_id, sessionId);
-  assert.equal(calls[1].key, `${sessionId}:2`);
+  assert.equal(calls[1].key, `${sessionId}:1`);
   assert.deepEqual(calls[1].lead.scoring, {
     lead_score: 100, lead_tier: 'Tier A - Hot SQL', is_qualified: true
   });
@@ -239,7 +239,7 @@ test('invalid answer IDs and invalid CRM receipts fail with JSON errors', async 
   let calls = 0;
   global.fetch = async () => { calls++; return { ok: true, status: 200, json: async () => ({ ok: true }) }; };
   const duplicateAnswers = [tierAAnswers[0], tierAAnswers[0]];
-  const invalid = await submit({ ...base, revision: 2, status: 'complete',
+  const invalid = await submit({ ...base, revision: 1, status: 'complete',
     step_id: 'qualification', answers: duplicateAnswers });
   assert.equal(invalid.statusCode, 422);
   assert.equal(invalid.body.error.code, 'INVALID_SUBMISSION');
@@ -278,7 +278,7 @@ test('existing Apps Script setting saves completed contact and qualification ans
     return { ok: true, text: async () => 'ok\n' };
   };
   const partial = await submit({ ...base, form_location: 'main' });
-  const complete = await submit({ ...base, form_location: 'main', revision: 2,
+  const complete = await submit({ ...base, form_location: 'main', revision: 1,
     status: 'complete', step_id: 'qualification', answers: tierAAnswers,
     meta_capi_data: { ...base.meta_capi_data, step2_qualified_event_id: qualifiedEventId } });
   assert.equal(partial.statusCode, 200);
@@ -381,7 +381,7 @@ test('organic submissions still reach Sheets while server filtering overrides cl
     utms: { ...base.utms, utm_source: null, utm_medium: null },
     meta_capi_data: { ...base.meta_capi_data, step1_lead_event_id: null, fbc: 'old-click' } };
   assert.equal((await submit(organic)).statusCode, 200);
-  assert.equal((await submit({ ...organic, revision: 2, status: 'complete', step_id: 'qualification', answers: tierAAnswers })).statusCode, 200);
+  assert.equal((await submit({ ...organic, revision: 1, status: 'complete', step_id: 'qualification', answers: tierAAnswers })).statusCode, 200);
   assert.equal(calls.length, 2);
   for (const body of calls) {
     assert.equal(body.full_name, 'Ramesh Patel');
@@ -473,8 +473,32 @@ test('configured CRM source ID retains local validation, scoring and retry ident
     const forwarded = JSON.parse(calls[0].body);
     assert.equal(forwarded.form_id, 'website_enquiry');
     assert.equal(forwarded.scoring.lead_score, 15);
-    assert.equal(calls[0].headers['Idempotency-Key'], `${sessionId}:2`);
+    assert.equal(calls[0].headers['Idempotency-Key'], `${sessionId}:1`);
     assert.equal(calls[0].body, calls[1].body);
     assert.equal(base.form_id, 'meta_ads_landing');
   } finally { delete process.env.CRM_FORM_ID; }
+});
+
+
+test('cached completed step-2 snapshots map to the same first CRM revision on every retry', async () => {
+  upsertEnvironment();
+  const calls = [];
+  global.fetch = async (_url, options) => {
+    calls.push(options);
+    const forwarded = JSON.parse(options.body);
+    assert.equal(forwarded.revision, 1);
+    assert.equal(forwarded.status, 'complete');
+    assert.equal(forwarded.answers.length, 5);
+    return crmReceipt(forwarded);
+  };
+  const oldComplete = { ...base, revision: 2, answers: tierAAnswers,
+    meta_capi_data: { ...base.meta_capi_data, step2_qualified_event_id: qualifiedEventId } };
+  const first = await submit(oldComplete);
+  const replay = await submit(oldComplete);
+  assert.equal(first.statusCode, 200);
+  assert.equal(first.body.saved_revision, 2);
+  assert.deepEqual(first.body, replay.body);
+  assert.equal(calls[0].headers['Idempotency-Key'], `${sessionId}:1`);
+  assert.equal(calls[0].headers['Idempotency-Key'], calls[1].headers['Idempotency-Key']);
+  assert.equal(calls[0].body, calls[1].body);
 });

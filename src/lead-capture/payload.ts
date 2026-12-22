@@ -121,11 +121,11 @@ function buildSnapshot(input: LeadInput, formVersion: string, revision: number,
       full_name: input.fullName.trim(),
       phone_e164: `+91${input.phone}`
     },
-    answers: revision === 1 ? [] : answersFromQualification(input.qualification),
+    answers: complete || revision > 1 ? answersFromQualification(input.qualification) : [],
     scoring: calculateLeadScore({
       fullName: input.fullName,
       phone: input.phone,
-      qualification: revision > 1 ? input.qualification : {
+      qualification: complete || revision > 1 ? input.qualification : {
         business_category: null, pain_point: null, start_timeline: null,
         website: null, instagram: null
       }
@@ -149,7 +149,7 @@ export function buildLeadPayload(input: LeadInput & {
   stage: 'step_1_partial' | 'step_2_completed';
 }): FormSubmission {
   const complete = input.stage === 'step_2_completed';
-  return buildSnapshot(input, '1', complete ? 2 : 1,
+  return buildSnapshot(input, '1', 1,
     complete ? 'complete' : 'partial', complete ? 'qualification' : 'contact');
 }
 

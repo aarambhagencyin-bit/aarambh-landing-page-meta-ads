@@ -17,7 +17,7 @@ Content-Type: application/json
   "form_id": "meta_ads_landing",
   "form_version": "1",
   "lead_session_id": "11111111-1111-4111-8111-111111111111",
-  "revision": 2,
+  "revision": 1,
   "status": "complete",
   "step_id": "qualification",
   "submitted_at": "2026-12-19T00:00:00.000Z",
@@ -62,7 +62,7 @@ Content-Type: application/json
 }
 ```
 
-This page sends `revision: 2`, `status: "complete"`, and `step_id: "qualification"` as its first and only snapshot. The CRM must accept a completed snapshot without a preceding partial. Continue does not submit, and the server rejects partial requests from old cached clients. A retry preserves the exact original body and `SESSION_ID:REVISION` key. One key identifies one submission, not every future enquiry from the same person.
+This page sends `revision: 1`, `status: "complete"`, and `step_id: "qualification"` as its first and only snapshot. The CRM requires revision 1 for the first snapshot; it can already have complete status and all answers. Continue does not submit, and the server rejects partial requests from old cached clients. A retry preserves the exact original body and `SESSION_ID:REVISION` key. One key identifies one submission, not every future enquiry from the same person.
 
 The browser uses `meta_ads_landing` for local question validation and scoring. The server replaces the outgoing `form_id` with `CRM_FORM_ID` when configured, matching the CRM source token. Retries retain the same session and revision.
 
@@ -78,7 +78,7 @@ Return **201** when creating a lead and **200** when updating or safely replayin
 {
   "lead_id": "crm_123",
   "lead_session_id": "11111111-1111-4111-8111-111111111111",
-  "saved_revision": 2,
+  "saved_revision": 1,
   "status": "complete"
 }
 ```
@@ -105,3 +105,6 @@ Use `CRM_LEAD_UPSERT_URL` for this form. The server token is `CRM_WEBHOOK_TOKEN`
 All enquiries are stored regardless of their marketing source. `is_meta_ad_lead` and `send_meta_events` are computed from current-visit UTM source and medium. The owner's current ad links use `utm_source=MetaAds&utm_medium=MetaAds`; the campaign name is unrestricted. Standard Meta paid UTMs are supported too. `fbclid` or a Meta cookie alone never enables conversion events.
 
 For non-ad leads, `meta_capi_data.step1_lead_event_id` and `step2_qualified_event_id` are null. Attribution is retained regardless of event eligibility: URL `fbclid`, cookie `_fbc` as `fbc`, cookie `_fbp` as `fbp`, all bounded `utm_*` parameters, the page URL and browser user agent. Missing identifiers are null. The relay validates and stores completed contact/qualification data, and does not require Meta event IDs on non-ad submissions. CRM integrations **must honor `send_meta_events: false`** before sending any Meta Lead or QualifiedLead; do not generate replacement event IDs for excluded records. Apps Script receives the same flags and an empty flat `event_id` for non-ad leads. The updated Apps Script in `integrations/google-apps-script/Code.gs` also filters the manual qualified-lead dropdown by the row's source/medium.
+
+
+Cached completed snapshots using the previous UI-step revision 2 are forwarded as CRM revision 1 with the same stable `<session>:1` key. The relay acknowledges their local revision 2 only after the CRM confirms the complete revision 1, so older browser queues can clear. New browsers use revision 1 end to end. Partial snapshots remain rejected.

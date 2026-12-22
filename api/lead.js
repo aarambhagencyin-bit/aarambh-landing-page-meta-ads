@@ -136,8 +136,7 @@ function normaliseTracking(data) {
 
 function knownFormAnswers(data) {
   if (data.form_version !== '1' ||
-      (data.revision === 1 && (data.status !== 'partial' || data.step_id !== 'contact' || data.answers.length)) ||
-      (data.revision === 2 && (data.status !== 'complete' || data.step_id !== 'qualification')) ||
+      data.status !== 'complete' || data.step_id !== 'qualification' ||
       ![1, 2].includes(data.revision) || !/^\+91[6-9]\d{9}$/.test(data.contact.phone_e164) ||
       data.contact.full_name.length < 2) return null;
 
@@ -167,7 +166,6 @@ function knownFormAnswers(data) {
       answers.push({ ...item, label: ANSWER_LABELS[id], display_value: item.value });
     }
   }
-  if (data.revision === 1 && answers.length) return null;
   const scoring = calculateLeadScore({
     fullName: data.contact.full_name,
     phone: data.contact.phone_e164.slice(3),
@@ -232,7 +230,7 @@ function legacyPayload(lead) {
     is_meta_ad_lead: lead.is_meta_ad_lead,
     send_meta_events: lead.send_meta_events,
     lead_session_id: lead.lead_session_id,
-    submission_stage: lead.revision === 1 ? 'step_1_partial' : 'step_2_completed',
+    submission_stage: lead.status === 'partial' ? 'step_1_partial' : 'step_2_completed',
     submitted_at: lead.submitted_at,
     contact: {
       full_name: lead.contact.full_name,
@@ -277,7 +275,7 @@ function sheetsPayload(lead, req, location) {
     is_qualified: lead.scoring.is_qualified,
     form_location: location === 'main' ? 'main' : 'top',
     page_url: lead.meta_capi_data.event_source_url,
-    submitted_at: lead.revision === 1 ? '' : lead.submitted_at,
+    submitted_at: lead.status === 'partial' ? '' : lead.submitted_at,
     company_fax_hp: '',
     ...Object.fromEntries(Object.entries(lead.utms).map(([key, value]) =>
       [key, value || (key === 'utm_source' ? 'direct' : 'none')])),
@@ -434,19 +432,21 @@ module.exports = async (req, res) => {
   }
   const legacy = !upsert && lead.form_id === 'meta_ads_landing';
   const url = upsert ? process.env.CRM_LEAD_UPSERT_URL :
-    lead.revision === 1 ? process.env.CRM_CREATE_WEBHOOK_URL : process.env.CRM_STEP2_UPDATE_URL;
+    lead.status === 'partial' ? process.env.CRM_CREATE_WEBHOOK_URL : process.env.CRM_STEP2_UPDATE_URL;
   const token = process.env.CRM_WEBHOOK_TOKEN;
   if ((!upsert && !legacy) || !url || !token) {
     return error(res, 503, 'CRM_ROUTE_UNAVAILABLE', 'CRM route is not configured');
   }
 
-  const idempotencyKey = upsert ? `${lead.lead_session_id}:${lead.revision}` : createHash('sha256')
-    .update(`${lead.lead_session_id}:${lead.revision === 1 ? 'step_1_partial' : 'step_2_completed'}`)
-    .digest('hex');
   // The page keeps its local question/scoring identity. The CRM source can
   // require a different form ID, which is configured only on the server.
-  const crmLead = upsert && lead.form_id === 'meta_ads_landing' && process.env.CRM_FORM_ID?.trim()
-    ? { ...lead, form_id: process.env.CRM_FORM_ID.trim() } : lead;
+  // Final-only submissions are revision 1, including queued completed snapshots
+  // from the earlier page that numbered them by UI step (revision 2).
+  const crmLead = upsert && lead.form_id === 'meta_ads_landing'
+    ? { ...lead, form_id: process.env.CRM_FORM_ID?.trim() || lead.form_id, revision: 1 } : lead;
+  const idempotencyKey = upsert ? `${crmLead.lead_session_id}:${crmLead.revision}` : createHash('sha256')
+    .update(`${lead.lead_session_id}:${lead.status === 'partial' ? 'step_1_partial' : 'step_2_completed'}`)
+    .digest('hex');
   try {
     const upstream = await fetch(url, {
       method: 'POST',
@@ -481,7 +481,7 @@ module.exports = async (req, res) => {
     try { receipt = await upstream.json(); } catch { return error(res, 502, 'INVALID_CRM_RECEIPT', 'CRM returned an invalid receipt'); }
     if (!plainObject(receipt) || typeof receipt.lead_id !== 'string' || !receipt.lead_id ||
         receipt.lead_session_id !== lead.lead_session_id ||
-        !Number.isInteger(receipt.saved_revision) || receipt.saved_revision < lead.revision ||
+        !Number.isInteger(receipt.saved_revision) || receipt.saved_revision < crmLead.revision ||
         !['partial', 'complete'].includes(receipt.status) ||
         (lead.status === 'complete' && receipt.status !== 'complete')) {
       return error(res, 502, 'INVALID_CRM_RECEIPT', 'CRM returned an invalid receipt');
@@ -500,7 +500,8 @@ module.exports = async (req, res) => {
     return res.status(upstream.status === 201 ? 201 : 200).json({
       lead_id: receipt.lead_id,
       lead_session_id: receipt.lead_session_id,
-      saved_revision: receipt.saved_revision,
+      // Acknowledge the matching local snapshot to cached page versions too.
+      saved_revision: lead.form_id === 'meta_ads_landing' ? lead.revision : receipt.saved_revision,
       status: receipt.status
     });
   } catch {

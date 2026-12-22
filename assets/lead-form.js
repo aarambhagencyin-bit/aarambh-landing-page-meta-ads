@@ -4,19 +4,19 @@ function ph() {
   if (a0) return un;
   a0 = 1;
   var r = /* @__PURE__ */ Symbol.for("react.transitional.element"), b = /* @__PURE__ */ Symbol.for("react.fragment");
-  function N(d, M, V) {
+  function N(d, M, Q) {
     var cl = null;
-    if (V !== void 0 && (cl = "" + V), M.key !== void 0 && (cl = "" + M.key), "key" in M) {
-      V = {};
+    if (Q !== void 0 && (cl = "" + Q), M.key !== void 0 && (cl = "" + M.key), "key" in M) {
+      Q = {};
       for (var Tl in M)
-        Tl !== "key" && (V[Tl] = M[Tl]);
-    } else V = M;
-    return M = V.ref, {
+        Tl !== "key" && (Q[Tl] = M[Tl]);
+    } else Q = M;
+    return M = Q.ref, {
       $$typeof: r,
       type: d,
       key: cl,
       ref: M !== void 0 ? M : null,
-      props: V
+      props: Q
     };
   }
   return un.Fragment = b, un.jsx = N, un.jsxs = N, un;
@@ -63,9 +63,9 @@ function Uh() {
       return O !== 0 ? O : D.id - H.id;
     }
     if (r.unstable_now = void 0, typeof performance == "object" && typeof performance.now == "function") {
-      var V = performance;
+      var Q = performance;
       r.unstable_now = function() {
-        return V.now();
+        return Q.now();
       };
     } else {
       var cl = Date, Tl = cl.now();
@@ -250,12 +250,12 @@ var f0;
 function Ch() {
   return f0 || (f0 = 1, Os.exports = Uh()), Os.exports;
 }
-var Ds = { exports: {} }, X = {};
+var Ds = { exports: {} }, V = {};
 var c0;
 function Rh() {
-  if (c0) return X;
+  if (c0) return V;
   c0 = 1;
-  var r = /* @__PURE__ */ Symbol.for("react.transitional.element"), b = /* @__PURE__ */ Symbol.for("react.portal"), N = /* @__PURE__ */ Symbol.for("react.fragment"), d = /* @__PURE__ */ Symbol.for("react.strict_mode"), M = /* @__PURE__ */ Symbol.for("react.profiler"), V = /* @__PURE__ */ Symbol.for("react.consumer"), cl = /* @__PURE__ */ Symbol.for("react.context"), Tl = /* @__PURE__ */ Symbol.for("react.forward_ref"), vl = /* @__PURE__ */ Symbol.for("react.suspense"), ul = /* @__PURE__ */ Symbol.for("react.memo"), Y = /* @__PURE__ */ Symbol.for("react.lazy"), _ = /* @__PURE__ */ Symbol.for("react.activity"), x = /* @__PURE__ */ Symbol.for("react.view_transition"), hl = Symbol.iterator;
+  var r = /* @__PURE__ */ Symbol.for("react.transitional.element"), b = /* @__PURE__ */ Symbol.for("react.portal"), N = /* @__PURE__ */ Symbol.for("react.fragment"), d = /* @__PURE__ */ Symbol.for("react.strict_mode"), M = /* @__PURE__ */ Symbol.for("react.profiler"), Q = /* @__PURE__ */ Symbol.for("react.consumer"), cl = /* @__PURE__ */ Symbol.for("react.context"), Tl = /* @__PURE__ */ Symbol.for("react.forward_ref"), vl = /* @__PURE__ */ Symbol.for("react.suspense"), ul = /* @__PURE__ */ Symbol.for("react.memo"), Y = /* @__PURE__ */ Symbol.for("react.lazy"), _ = /* @__PURE__ */ Symbol.for("react.activity"), x = /* @__PURE__ */ Symbol.for("react.view_transition"), hl = Symbol.iterator;
   function Wl(o) {
     return o === null || typeof o != "object" ? null : (o = hl && o[hl] || o["@@iterator"], typeof o == "function" ? o : null);
   }
@@ -384,17 +384,17 @@ function Rh() {
     il = 0;
     var R = B === "" ? "." : B + ":";
     if (Rl(o))
-      for (var Q = 0; Q < o.length; Q++)
-        B = o[Q], al = R + Al(B, Q), il += H(
+      for (var X = 0; X < o.length; X++)
+        B = o[X], al = R + Al(B, X), il += H(
           B,
           z,
           q,
           al,
           el
         );
-    else if (Q = Wl(o), typeof Q == "function")
-      for (o = Q.call(o), Q = 0; !(B = o.next()).done; )
-        B = B.value, al = R + Al(B, Q++), il += H(
+    else if (X = Wl(o), typeof X == "function")
+      for (o = X.call(o), X = 0; !(B = o.next()).done; )
+        B = B.value, al = R + Al(B, X++), il += H(
           B,
           z,
           q,
@@ -502,18 +502,18 @@ function Rh() {
       return o;
     }
   };
-  return X.Activity = _, X.Children = ue, X.Component = Fl, X.Fragment = N, X.Profiler = M, X.PureComponent = it, X.StrictMode = d, X.Suspense = vl, X.ViewTransition = x, X.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE = K, X.__COMPILER_RUNTIME = {
+  return V.Activity = _, V.Children = ue, V.Component = Fl, V.Fragment = N, V.Profiler = M, V.PureComponent = it, V.StrictMode = d, V.Suspense = vl, V.ViewTransition = x, V.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE = K, V.__COMPILER_RUNTIME = {
     __proto__: null,
     c: function(o) {
       return K.H.useMemoCache(o);
     }
-  }, X.addTransitionType = Ql, X.cache = function(o) {
+  }, V.addTransitionType = Ql, V.cache = function(o) {
     return function() {
       return o.apply(null, arguments);
     };
-  }, X.cacheSignal = function() {
+  }, V.cacheSignal = function() {
     return null;
-  }, X.cloneElement = function(o, z, q) {
+  }, V.cloneElement = function(o, z, q) {
     if (o == null)
       throw Error(
         "The argument must be a React element, but you passed " + o + "."
@@ -530,7 +530,7 @@ function Rh() {
       B.children = il;
     }
     return kl(o.type, el, B);
-  }, X.createContext = function(o) {
+  }, V.createContext = function(o) {
     return o = {
       $$typeof: cl,
       _currentValue: o,
@@ -539,10 +539,10 @@ function Rh() {
       Provider: null,
       Consumer: null
     }, o.Provider = o, o.Consumer = {
-      $$typeof: V,
+      $$typeof: Q,
       _context: o
     }, o;
-  }, X.createElement = function(o, z, q) {
+  }, V.createElement = function(o, z, q) {
     var B, el = {}, al = null;
     if (z != null)
       for (B in z.key !== void 0 && (al = "" + z.key), z)
@@ -550,74 +550,74 @@ function Rh() {
     var il = arguments.length - 2;
     if (il === 1) el.children = q;
     else if (1 < il) {
-      for (var R = Array(il), Q = 0; Q < il; Q++)
-        R[Q] = arguments[Q + 2];
+      for (var R = Array(il), X = 0; X < il; X++)
+        R[X] = arguments[X + 2];
       el.children = R;
     }
     if (o && o.defaultProps)
       for (B in il = o.defaultProps, il)
         el[B] === void 0 && (el[B] = il[B]);
     return kl(o, al, el);
-  }, X.createRef = function() {
+  }, V.createRef = function() {
     return { current: null };
-  }, X.forwardRef = function(o) {
+  }, V.forwardRef = function(o) {
     return { $$typeof: Tl, render: o };
-  }, X.isValidElement = tt, X.lazy = function(o) {
+  }, V.isValidElement = tt, V.lazy = function(o) {
     return {
       $$typeof: Y,
       _payload: { _status: -1, _result: o },
       _init: F
     };
-  }, X.memo = function(o, z) {
+  }, V.memo = function(o, z) {
     return {
       $$typeof: ul,
       type: o,
       compare: z === void 0 ? null : z
     };
-  }, X.startTransition = Gl, X.unstable_useCacheRefresh = function() {
+  }, V.startTransition = Gl, V.unstable_useCacheRefresh = function() {
     return K.H.useCacheRefresh();
-  }, X.use = function(o) {
+  }, V.use = function(o) {
     return K.H.use(o);
-  }, X.useActionState = function(o, z, q) {
+  }, V.useActionState = function(o, z, q) {
     return K.H.useActionState(o, z, q);
-  }, X.useCallback = function(o, z) {
+  }, V.useCallback = function(o, z) {
     return K.H.useCallback(o, z);
-  }, X.useContext = function(o) {
+  }, V.useContext = function(o) {
     return K.H.useContext(o);
-  }, X.useDebugValue = function() {
-  }, X.useDeferredValue = function(o, z) {
+  }, V.useDebugValue = function() {
+  }, V.useDeferredValue = function(o, z) {
     return K.H.useDeferredValue(o, z);
-  }, X.useEffect = function(o, z) {
+  }, V.useEffect = function(o, z) {
     return K.H.useEffect(o, z);
-  }, X.useEffectEvent = function(o) {
+  }, V.useEffectEvent = function(o) {
     return K.H.useEffectEvent(o);
-  }, X.useId = function() {
+  }, V.useId = function() {
     return K.H.useId();
-  }, X.useImperativeHandle = function(o, z, q) {
+  }, V.useImperativeHandle = function(o, z, q) {
     return K.H.useImperativeHandle(o, z, q);
-  }, X.useInsertionEffect = function(o, z) {
+  }, V.useInsertionEffect = function(o, z) {
     return K.H.useInsertionEffect(o, z);
-  }, X.useLayoutEffect = function(o, z) {
+  }, V.useLayoutEffect = function(o, z) {
     return K.H.useLayoutEffect(o, z);
-  }, X.useMemo = function(o, z) {
+  }, V.useMemo = function(o, z) {
     return K.H.useMemo(o, z);
-  }, X.useOptimistic = function(o, z) {
+  }, V.useOptimistic = function(o, z) {
     return K.H.useOptimistic(o, z);
-  }, X.useReducer = function(o, z, q) {
+  }, V.useReducer = function(o, z, q) {
     return K.H.useReducer(o, z, q);
-  }, X.useRef = function(o) {
+  }, V.useRef = function(o) {
     return K.H.useRef(o);
-  }, X.useState = function(o) {
+  }, V.useState = function(o) {
     return K.H.useState(o);
-  }, X.useSyncExternalStore = function(o, z, q) {
+  }, V.useSyncExternalStore = function(o, z, q) {
     return K.H.useSyncExternalStore(
       o,
       z,
       q
     );
-  }, X.useTransition = function() {
+  }, V.useTransition = function() {
     return K.H.useTransition();
-  }, X.version = "19.3.1", X;
+  }, V.version = "19.3.1", V;
 }
 var s0;
 function Us() {
@@ -656,7 +656,7 @@ function Hh() {
     },
     p: 0,
     findDOMNode: null
-  }, M = /* @__PURE__ */ Symbol.for("react.portal"), V = /* @__PURE__ */ Symbol.for("react.recoverable"), cl = /* @__PURE__ */ Symbol.for("react.optimistic_key");
+  }, M = /* @__PURE__ */ Symbol.for("react.portal"), Q = /* @__PURE__ */ Symbol.for("react.recoverable"), cl = /* @__PURE__ */ Symbol.for("react.optimistic_key");
   function Tl(Y, _, x) {
     var hl = 3 < arguments.length && arguments[3] !== void 0 ? arguments[3] : null;
     return {
@@ -674,7 +674,7 @@ function Hh() {
       return _ === "use-credentials" ? _ : "";
   }
   return $l.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE = d, $l.browser = function(Y) {
-    return { $$typeof: V, _reason: Y };
+    return { $$typeof: Q, _reason: Y };
   }, $l.createPortal = function(Y, _) {
     var x = 2 < arguments.length && arguments[2] !== void 0 ? arguments[2] : null;
     if (!_ || _.nodeType !== 1 && _.nodeType !== 9 && _.nodeType !== 11)
@@ -793,7 +793,7 @@ function jh() {
   function M(l) {
     return !(!l || l.nodeType !== 1 && l.nodeType !== 9 && l.nodeType !== 11);
   }
-  function V(l) {
+  function Q(l) {
     for (var t = l, e = t; e && !e.alternate; )
       t = e, (t.flags & 4098) !== 0 && (l = t.return), e = t.return;
     for (; t.return; ) t = t.return;
@@ -814,13 +814,13 @@ function jh() {
     return null;
   }
   function vl(l) {
-    if (V(l) !== l)
+    if (Q(l) !== l)
       throw Error(d(188));
   }
   function ul(l) {
     var t = l.alternate;
     if (!t) {
-      if (t = V(l), t === null) throw Error(d(188));
+      if (t = Q(l), t === null) throw Error(d(188));
       return t !== l ? null : l;
     }
     for (var e = l, u = t; ; ) {
@@ -1025,7 +1025,7 @@ function jh() {
       }
     return null;
   }
-  var il = Array.isArray, R = b.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, Q = N.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ae = {
+  var il = Array.isArray, R = b.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, X = N.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ae = {
     pending: !1,
     data: null,
     method: null,
@@ -1451,15 +1451,15 @@ Error generating stack: ` + u.message + `
     return l &= -l, 2 < l ? 8 < l ? (l & 134217727) !== 0 ? 32 : 268435456 : 8 : 2;
   }
   function Zs() {
-    var l = Q.p;
+    var l = X.p;
     return l !== 0 ? l : (l = window.event, l === void 0 ? 32 : Im(l.type));
   }
   function Ls(l, t) {
-    var e = Q.p;
+    var e = X.p;
     try {
-      return Q.p = l, t();
+      return X.p = l, t();
     } finally {
-      Q.p = e;
+      X.p = e;
     }
   }
   var ne = Math.random().toString(36).slice(2), Vl = "__reactFiber$" + ne, st = "__reactProps$" + ne, bu = "__reactContainer$" + ne, Ks = "__reactEvents$" + ne, L0 = "__reactListeners$" + ne, K0 = "__reactHandles$" + ne, ws = "__reactResources$" + ne, ma = "__reactMarker$" + ne, hn = "__reactLoad$" + ne;
@@ -4169,8 +4169,8 @@ Error generating stack: ` + u.message + `
     return _t(e, t) ? e : He.current !== null ? (l = tc(l, e, u), _t(l, t) || (Ml = !0), l) : (ve & 106) === 0 || (ve & 1073741824) !== 0 && (k & 261930) === 0 ? (Ml = !0, l.memoizedState = e) : (l = Vd(), Z.lanes |= l, Ge |= l, t);
   }
   function qr(l, t, e, u, a) {
-    var n = Q.p;
-    Q.p = n !== 0 && 8 > n ? n : 8;
+    var n = X.p;
+    X.p = n !== 0 && 8 > n ? n : 8;
     var i = R.T, f = {};
     f.types = i !== null ? i.types : null, R.T = f, ac(l, !1, t, e);
     try {
@@ -4202,7 +4202,7 @@ Error generating stack: ` + u.message + `
         Nt()
       );
     } finally {
-      Q.p = n, i !== null && f.types !== null && (i.types = f.types), R.T = i;
+      X.p = n, i !== null && f.types !== null && (i.types = f.types), R.T = i;
     }
   }
   function Pv() {
@@ -8510,11 +8510,11 @@ Error generating stack: ` + u.message + `
     ), Wu = null, (e & 335544064) === e ? (Fu = Kv(l), u = 10262) : (Fu = null, u = 10256), (t.subtreeFlags & u) !== 0 || (t.flags & u) !== 0 ? (l.callbackNode = null, l.callbackPriority = 0, zy(rn, function() {
       return Lc(), null;
     })) : (l.callbackNode = null, l.callbackPriority = 0), ci = !1, u = (t.flags & 13878) !== 0, (t.subtreeFlags & 13878) !== 0 || u) {
-      u = R.T, R.T = null, a = Q.p, Q.p = 2, n = fl, fl |= 4;
+      u = R.T, R.T = null, a = X.p, X.p = 2, n = fl, fl |= 4;
       try {
         sy(l, t, e);
       } finally {
-        fl = n, Q.p = a, R.T = u;
+        fl = n, X.p = a, R.T = u;
       }
     }
     El = 1, ci ? $u = Zy(
@@ -8544,8 +8544,8 @@ Error generating stack: ` + u.message + `
       var l = Qt, t = hu, e = le, u = (t.flags & 13878) !== 0;
       if ((t.subtreeFlags & 13878) !== 0 || u) {
         u = R.T, R.T = null;
-        var a = Q.p;
-        Q.p = 2;
+        var a = X.p;
+        X.p = 2;
         var n = fl;
         fl |= 4;
         try {
@@ -8594,7 +8594,7 @@ Error generating stack: ` + u.message + `
           }
           fa = !!ts, es = ts = null;
         } finally {
-          fl = n, Q.p = a, R.T = u;
+          fl = n, X.p = a, R.T = u;
         }
       }
       l.current = t, El = 2;
@@ -8606,14 +8606,14 @@ Error generating stack: ` + u.message + `
       var l = Qt, t = hu, e = (t.flags & 8772) !== 0;
       if ((t.subtreeFlags & 8772) !== 0 || e) {
         e = R.T, R.T = null;
-        var u = Q.p;
-        Q.p = 2;
+        var u = X.p;
+        X.p = 2;
         var a = fl;
         fl |= 4;
         try {
           Ad(l, t.alternate, t);
         } finally {
-          fl = a, Q.p = u, R.T = e;
+          fl = a, X.p = u, R.T = e;
         }
       }
       El = 3;
@@ -8636,7 +8636,7 @@ Error generating stack: ` + u.message + `
         } catch {
         }
       if (a !== null) {
-        e = R.T, n = Q.p, Q.p = 2, R.T = null;
+        e = R.T, n = X.p, X.p = 2, R.T = null;
         try {
           for (var i = t.onRecoverableError, f = 0; f < a.length; f++) {
             var c = a[f];
@@ -8645,7 +8645,7 @@ Error generating stack: ` + u.message + `
             });
           }
         } finally {
-          R.T = e, Q.p = n;
+          R.T = e, X.p = n;
         }
       }
       if (a = Wu, i = Fu, Fu = null, a !== null && (Wu = null, i === null && (i = []), l !== null))
@@ -8666,9 +8666,9 @@ Error generating stack: ` + u.message + `
     if (El !== 5) return !1;
     var l = Qt, t = xc;
     xc = 0;
-    var e = Ii(le), u = R.T, a = Q.p;
+    var e = Ii(le), u = R.T, a = X.p;
     try {
-      Q.p = 32 > e ? 32 : e, R.T = null, e = Yc, Yc = null;
+      X.p = 32 > e ? 32 : e, R.T = null, e = Yc, Yc = null;
       var n = Qt, i = le;
       if (El = 0, hu = Qt = null, le = 0, (fl & 6) !== 0) throw Error(d(331));
       var f = fl;
@@ -8684,7 +8684,7 @@ Error generating stack: ` + u.message + `
         }
       return !0;
     } finally {
-      Q.p = a, R.T = u, Pd(l, t);
+      X.p = a, R.T = u, Pd(l, t);
     }
   }
   function lm(l, t, e) {
@@ -9176,7 +9176,7 @@ Error generating stack: ` + u.message + `
         l: {
           if (g = l === "mouseover" || l === "pointerover", m = l === "mouseout" || l === "pointerout", g && e !== ef && (A = e.relatedTarget || e.fromElement) && (Fe(A) || A[bu]))
             break l;
-          (m || g) && (A = S.window === S ? S : (g = S.ownerDocument) ? g.defaultView || g.parentWindow : window, m ? (g = e.relatedTarget || e.toElement, m = y, g = g ? Fe(g) : null, g !== null && (L = V(g), C = g.tag, g !== L || C !== 5 && C !== 27 && C !== 6) && (g = null)) : (m = null, g = y), m !== g && (C = oo, T = "onMouseLeave", v = "onMouseEnter", s = "mouse", (l === "pointerout" || l === "pointerover") && (C = mo, T = "onPointerLeave", v = "onPointerEnter", s = "pointer"), L = m == null ? A : va(m), h = g == null ? A : va(g), A = new C(
+          (m || g) && (A = S.window === S ? S : (g = S.ownerDocument) ? g.defaultView || g.parentWindow : window, m ? (g = e.relatedTarget || e.toElement, m = y, g = g ? Fe(g) : null, g !== null && (L = Q(g), C = g.tag, g !== L || C !== 5 && C !== 27 && C !== 6) && (g = null)) : (m = null, g = y), m !== g && (C = oo, T = "onMouseLeave", v = "onMouseEnter", s = "mouse", (l === "pointerout" || l === "pointerover") && (C = mo, T = "onPointerLeave", v = "onPointerEnter", s = "pointer"), L = m == null ? A : va(m), h = g == null ? A : va(g), A = new C(
             T,
             s + "leave",
             m,
@@ -10951,8 +10951,8 @@ Error generating stack: ` + u.message + `
     }
     return l.nodeType === 9 ? l : l.ownerDocument;
   }
-  var _e = Q.d;
-  Q.d = {
+  var _e = X.d;
+  X.d = {
     f: nh,
     r: ih,
     D: fh,
@@ -11462,21 +11462,21 @@ Error generating stack: ` + u.message + `
   function Th(l, t, e, u) {
     var a = R.T;
     R.T = null;
-    var n = Q.p;
+    var n = X.p;
     try {
-      Q.p = 2, Ss(l, t, e, u);
+      X.p = 2, Ss(l, t, e, u);
     } finally {
-      Q.p = n, R.T = a;
+      X.p = n, R.T = a;
     }
   }
   function Eh(l, t, e, u) {
     var a = R.T;
     R.T = null;
-    var n = Q.p;
+    var n = X.p;
     try {
-      Q.p = 8, Ss(l, t, e, u);
+      X.p = 8, Ss(l, t, e, u);
     } finally {
-      Q.p = n, R.T = a;
+      X.p = n, R.T = a;
     }
   }
   function Ss(l, t, e, u) {
@@ -11546,7 +11546,7 @@ Error generating stack: ` + u.message + `
   var Ri = null;
   function bs(l) {
     if (Ri = null, l = Fe(l), l !== null) {
-      var t = V(l);
+      var t = Q(l);
       if (t === null) l = null;
       else {
         var e = t.tag;
@@ -11754,7 +11754,7 @@ Error generating stack: ` + u.message + `
   function Pm(l) {
     var t = Fe(l.target);
     if (t !== null) {
-      var e = V(t);
+      var e = Q(t);
       if (e !== null) {
         if (t = e.tag, t === 13) {
           if (t = cl(e), t !== null) {
@@ -11931,7 +11931,7 @@ Error generating stack: ` + u.message + `
         "19.3.1"
       )
     );
-  Q.findDOMNode = function(l) {
+  X.findDOMNode = function(l) {
     var t = l._reactInternals;
     if (t === void 0)
       throw typeof l.render == "function" ? Error(d(188)) : (l = Object.keys(l).join(","), Error(d(268, l)));
@@ -12061,8 +12061,8 @@ function A0(r) {
       break;
   }
   d.website && d.instagram ? M += 15 : (d.website || d.instagram) && (M += 10), M = Math.min(100, M);
-  const V = M >= 80 ? "Tier A - Hot SQL" : M >= 50 ? "Tier B - Warm MQL" : "Tier C - Low Intent";
-  return { lead_score: M, lead_tier: V, is_qualified: M >= 80 };
+  const Q = M >= 80 ? "Tier A - Hot SQL" : M >= 50 ? "Tier B - Warm MQL" : "Tier C - Low Intent";
+  return { lead_score: M, lead_tier: Q, is_qualified: M >= 80 };
 }
 const Vh = /* @__PURE__ */ new Set(["metaads", "meta_ads", "meta", "facebook", "fb", "instagram", "ig", "messenger", "msg", "an", "audience_network"]), Zh = /* @__PURE__ */ new Set(["metaads", "meta_ads", "paid", "paid_social", "paidsocial", "cpc", "ppc", "social_paid", "social_ads", "paid_ads", "ads"]);
 function v0(r) {
@@ -12108,9 +12108,9 @@ function nn(r) {
   }
   const N = new URLSearchParams(window.location.search), d = r || Object.fromEntries(
     [.../* @__PURE__ */ new Set([...Lh, ...Array.from(N.keys()).filter((ul) => /^utm_[a-z0-9_]{1,64}$/.test(ul)).slice(0, 30)])].map((ul) => [ul, N.get(ul) || null])
-  ), M = Gi(d), V = N.get("fbclid") || (r ? b.fbclid : null) || null, cl = h0("_fbc"), Tl = V ? cl?.endsWith(`.${V}`) ? cl : b.fbclid === V && b.fbc ? b.fbc : `fb.1.${Date.now()}.${V}` : cl, vl = {
+  ), M = Gi(d), Q = N.get("fbclid") || (r ? b.fbclid : null) || null, cl = h0("_fbc"), Tl = Q ? cl?.endsWith(`.${Q}`) ? cl : b.fbclid === Q && b.fbc ? b.fbc : `fb.1.${Date.now()}.${Q}` : cl, vl = {
     external_id: M ? Kh() : null,
-    fbclid: V,
+    fbclid: Q,
     fbc: Tl,
     fbp: h0("_fbp"),
     client_ip_address: null,
@@ -12174,8 +12174,8 @@ async function M0(r) {
   if ("required" in N && N.required === !1) return r;
   if (!("context" in N) || !N.context || typeof N.context != "object" || !("signature" in N.context) || typeof N.context.signature != "string")
     throw new Error("Invalid visitor context");
-  const d = { ...r, visitor_context: N.context }, M = Qi(), V = M.findIndex((cl) => cl.form_id === r.form_id && cl.lead_session_id === r.lead_session_id && cl.revision === r.revision);
-  if (V >= 0 && (M[V] = d, !Cs(M)))
+  const d = { ...r, visitor_context: N.context }, M = Qi(), Q = M.findIndex((cl) => cl.form_id === r.form_id && cl.lead_session_id === r.lead_session_id && cl.revision === r.revision);
+  if (Q >= 0 && (M[Q] = d, !Cs(M)))
     throw new Error("Could not preserve visitor context");
   return d;
 }
@@ -12201,11 +12201,11 @@ async function C0(r) {
       M = await b.json();
     } catch {
     }
-    const V = M && typeof M == "object" && "error" in M ? M.error : null;
+    const Q = M && typeof M == "object" && "error" in M ? M.error : null;
     throw new D0({
       status: b.status,
-      code: typeof V?.code == "string" ? V.code : "LEAD_DELIVERY_FAILED",
-      message: typeof V?.message == "string" ? V.message : "We could not save your details. Please retry."
+      code: typeof Q?.code == "string" ? Q.code : "LEAD_DELIVERY_FAILED",
+      message: typeof Q?.message == "string" ? Q.message : "We could not save your details. Please retry."
     });
   }
   const N = await b.json();
@@ -12298,7 +12298,7 @@ function l1(r) {
   )), b;
 }
 function t1(r, b, N, d, M) {
-  const V = d === "complete", cl = Gi(r.meta.utms);
+  const Q = d === "complete", cl = Gi(r.meta.utms);
   return {
     schema_version: 2,
     is_meta_ad_lead: cl,
@@ -12316,11 +12316,11 @@ function t1(r, b, N, d, M) {
       full_name: r.fullName.trim(),
       phone_e164: `+91${r.phone}`
     },
-    answers: N === 1 ? [] : l1(r.qualification),
+    answers: Q || N > 1 ? l1(r.qualification) : [],
     scoring: A0({
       fullName: r.fullName,
       phone: r.phone,
-      qualification: N > 1 ? r.qualification : {
+      qualification: Q || N > 1 ? r.qualification : {
         business_category: null,
         pain_point: null,
         start_timeline: null,
@@ -12331,7 +12331,7 @@ function t1(r, b, N, d, M) {
     meta_capi_data: {
       external_id: cl ? r.meta.external_id : null,
       step1_lead_event_id: cl ? r.step1EventId : null,
-      step2_qualified_event_id: cl && V ? r.qualifiedEventId : null,
+      step2_qualified_event_id: cl && Q ? r.qualifiedEventId : null,
       fbclid: r.meta.fbclid,
       fbc: r.meta.fbc,
       fbp: r.meta.fbp,
@@ -12347,7 +12347,7 @@ function e1(r) {
   return t1(
     r,
     "1",
-    b ? 2 : 1,
+    1,
     b ? "complete" : "partial",
     b ? "qualification" : "contact"
   );
@@ -12431,7 +12431,7 @@ function E0() {
   );
 }
 function s1({ location: r }) {
-  const [b, N] = Yl.useState(1), [d, M] = Yl.useState(""), [V, cl] = Yl.useState(""), [Tl, vl] = Yl.useState(i1), [ul, Y] = Yl.useState(""), [_, x] = Yl.useState(""), [hl, Wl] = Yl.useState(!1), [Cl, ll] = Yl.useState(""), [lt, Fl] = Yl.useState(""), [ee, it] = Yl.useState(!1), Il = Yl.useRef(null), Rl = Yl.useRef(null), w = Yl.useRef(!1), K = Yl.useRef(null), ft = Yl.useRef(!1), kl = Yl.useRef(null);
+  const [b, N] = Yl.useState(1), [d, M] = Yl.useState(""), [Q, cl] = Yl.useState(""), [Tl, vl] = Yl.useState(i1), [ul, Y] = Yl.useState(""), [_, x] = Yl.useState(""), [hl, Wl] = Yl.useState(!1), [Cl, ll] = Yl.useState(""), [lt, Fl] = Yl.useState(""), [ee, it] = Yl.useState(!1), Il = Yl.useRef(null), Rl = Yl.useRef(null), w = Yl.useRef(!1), K = Yl.useRef(null), ft = Yl.useRef(!1), kl = Yl.useRef(null);
   Yl.useEffect(() => {
     b === 2 && (kl.current?.focus({ preventScroll: !0 }), kl.current?.scrollIntoView({ block: "start", behavior: "instant" }));
   }, [b]), Yl.useEffect(() => {
@@ -12452,7 +12452,7 @@ function s1({ location: r }) {
       step1EventId: Ql.step1Event,
       qualifiedEventId: I,
       fullName: d,
-      phone: V,
+      phone: Q,
       qualification: F,
       meta: Gl,
       clientIp: null
@@ -12464,7 +12464,7 @@ function s1({ location: r }) {
         ll("Please enter your full name.");
         return;
       }
-      if (!/^[6-9]\d{9}$/.test(V)) {
+      if (!/^[6-9]\d{9}$/.test(Q)) {
         ll("Enter a valid 10-digit Indian WhatsApp number.");
         return;
       }
@@ -12492,7 +12492,7 @@ function s1({ location: r }) {
     ft.current = !0, Wl(!0), it(!1), Fl("Saving your details…");
     try {
       if (!K.current) {
-        const q = A0({ fullName: d, phone: V, qualification: Ql }).lead_score >= 80 ? Ms() : null;
+        const q = A0({ fullName: d, phone: Q, qualification: Ql }).lead_score >= 80 ? Ms() : null;
         K.current = ct("step_2_completed", Ql, q);
       }
       const ue = K.current, o = await Fh(ue);
@@ -12504,7 +12504,7 @@ function s1({ location: r }) {
         status: u1({ delivered: !1, queued: !1 }, o),
         is_meta_ad_lead: Gi((Il.current || nn()).utms),
         full_name: d.trim(),
-        phone_e164: `91${V}`,
+        phone_e164: `91${Q}`,
         qualification: Ql
       });
     } catch {
@@ -12514,8 +12514,8 @@ function s1({ location: r }) {
     }
   }
   const Al = `https://wa.me/917016160667?text=${encodeURIComponent(
-    `Hi Aarambh Agency, I filled out your form. My name is ${d.trim()} and my number is +91${V}.`
-  )}`, D = b0(_), H = n1({ fullName: d, phone: V, qualification: {
+    `Hi Aarambh Agency, I filled out your form. My name is ${d.trim()} and my number is +91${Q}.`
+  )}`, D = b0(_), H = n1({ fullName: d, phone: Q, qualification: {
     ...Tl,
     website: _0(ul),
     instagram: D && /^@[a-zA-Z0-9._]{1,30}$/.test(D) ? D : null
@@ -12594,7 +12594,7 @@ function s1({ location: r }) {
               required: !0,
               inputMode: "numeric",
               placeholder: "98765 43210",
-              value: V,
+              value: Q,
               onChange: (O) => cl(Xh(O.target.value))
             }
           )
