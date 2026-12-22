@@ -458,3 +458,23 @@ test('CRM receives attribution for non-ad leads without enabling Meta conversion
   assert.equal(forwarded.send_meta_events, false);
   assert.equal(forwarded.meta_capi_data.step1_lead_event_id, null);
 });
+
+test('configured CRM source ID retains local validation, scoring and retry identity', async () => {
+  upsertEnvironment();
+  process.env.CRM_FORM_ID = 'website_enquiry';
+  const calls = [];
+  global.fetch = async (_url, options) => {
+    calls.push(options);
+    return crmReceipt(JSON.parse(options.body));
+  };
+  try {
+    assert.equal((await submit(base)).statusCode, 200);
+    assert.equal((await submit(base)).statusCode, 200);
+    const forwarded = JSON.parse(calls[0].body);
+    assert.equal(forwarded.form_id, 'website_enquiry');
+    assert.equal(forwarded.scoring.lead_score, 15);
+    assert.equal(calls[0].headers['Idempotency-Key'], `${sessionId}:2`);
+    assert.equal(calls[0].body, calls[1].body);
+    assert.equal(base.form_id, 'meta_ads_landing');
+  } finally { delete process.env.CRM_FORM_ID; }
+});

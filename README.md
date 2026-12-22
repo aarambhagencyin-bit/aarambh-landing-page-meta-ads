@@ -56,7 +56,7 @@ Scores of 80+ are **Tier A - Hot SQL**, 50–79 are **Tier B - Warm MQL**, and b
 
 ## Connect the CRM webhook
 
-The production origin is **`https://go.aarambhagency.in`**. Add that exact origin to the CRM source's **Approved website domains**. The source must accept `form_id: meta_ads_landing`.
+The production origin is **`https://go.aarambhagency.in`**. Add that exact origin to the CRM source's **Approved website domains**. The default form ID is `meta_ads_landing`. If the CRM Browser form snippet specifies a different `form_id`, set server-only `CRM_FORM_ID` to that exact value; local validation and scoring remain the same.
 
 Set these variables in the website's server environment and redeploy:
 
@@ -64,6 +64,7 @@ Set these variables in the website's server environment and redeploy:
 CRM_LEAD_UPSERT_URL=https://crm.keepitimportant.com/api/webhooks/lead-submissions
 CRM_WEBHOOK_TOKEN=<private-source-token>
 CRM_WEBSITE_ORIGIN=https://go.aarambhagency.in
+CRM_FORM_ID=<exact-form-id-from-the-CRM-source>
 ```
 
 For local development only, use the ignored, owner-readable `.env.local`. Never commit the token or use a `VITE_`/public environment variable for it. Retain the existing `APPS_SCRIPT_URL` if the Sheets copy and owner notifications are needed. A static-only host cannot run `/api/lead`; this project uses Vercel functions.

@@ -443,6 +443,10 @@ module.exports = async (req, res) => {
   const idempotencyKey = upsert ? `${lead.lead_session_id}:${lead.revision}` : createHash('sha256')
     .update(`${lead.lead_session_id}:${lead.revision === 1 ? 'step_1_partial' : 'step_2_completed'}`)
     .digest('hex');
+  // The page keeps its local question/scoring identity. The CRM source can
+  // require a different form ID, which is configured only on the server.
+  const crmLead = upsert && lead.form_id === 'meta_ads_landing' && process.env.CRM_FORM_ID?.trim()
+    ? { ...lead, form_id: process.env.CRM_FORM_ID.trim() } : lead;
   try {
     const upstream = await fetch(url, {
       method: 'POST',
@@ -456,7 +460,7 @@ module.exports = async (req, res) => {
         } : {}),
         'Idempotency-Key': idempotencyKey
       },
-      body: JSON.stringify(upsert ? lead : legacyPayload(lead)),
+      body: JSON.stringify(upsert ? crmLead : legacyPayload(lead)),
       redirect: 'error',
       signal: AbortSignal.timeout(7000)
     });
