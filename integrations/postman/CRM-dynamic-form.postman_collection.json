@@ -5,8 +5,8 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "webhook_url", "value": "https://crm.keepitimportant.com/api/webhooks/lead-submissions" },
-    { "key": "form_id", "value": "meta_ads_landing" },
+    { "key": "webhook_url", "value": "https://crm.adstoroi.com/api/webhooks/lead-submissions" },
+    { "key": "form_id", "value": "form_9910ca109c3140acbfe76eb78e77c6b4" },
     { "key": "form_version", "value": "1" },
     { "key": "contact_step_id", "value": "contact" },
     { "key": "final_step_id", "value": "qualification" },

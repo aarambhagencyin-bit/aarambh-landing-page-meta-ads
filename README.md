@@ -61,10 +61,10 @@ The production origin is **`https://go.aarambhagency.in`**. Add that exact origi
 Set these variables in the website's server environment and redeploy:
 
 ```text
-CRM_LEAD_UPSERT_URL=https://crm.keepitimportant.com/api/webhooks/lead-submissions
+CRM_LEAD_UPSERT_URL=https://crm.adstoroi.com/api/webhooks/lead-submissions
 CRM_WEBHOOK_TOKEN=<private-source-token>
 CRM_WEBSITE_ORIGIN=https://go.aarambhagency.in
-CRM_FORM_ID=<exact-form-id-from-the-CRM-source>
+CRM_FORM_ID=form_9910ca109c3140acbfe76eb78e77c6b4
 ```
 
 For local development only, use the ignored, owner-readable `.env.local`. Never commit the token or use a `VITE_`/public environment variable for it. Retain the existing `APPS_SCRIPT_URL` if the Sheets copy and owner notifications are needed. A static-only host cannot run `/api/lead`; this project uses Vercel functions.
