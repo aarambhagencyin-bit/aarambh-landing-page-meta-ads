@@ -11,7 +11,7 @@ const qualifiedEventId = '33333333-3333-4333-8333-333333333333';
 const base = {
   schema_version: 2,
   form_id: 'meta_ads_landing', form_version: '1',
-  lead_session_id: sessionId, revision: 1, status: 'partial', step_id: 'contact',
+  lead_session_id: sessionId, revision: 2, status: 'complete', step_id: 'qualification',
   submitted_at: '2026-12-19T00:00:00.000Z',
   contact: { full_name: 'Ramesh Patel', phone_e164: '+919876543210' },
   answers: [],
@@ -46,6 +46,7 @@ async function submit(body) {
 function upsertEnvironment() {
   process.env.CRM_LEAD_UPSERT_URL = 'https://crm.example.test/upsert';
   process.env.CRM_WEBHOOK_TOKEN = 'test-only-token';
+  process.env.CRM_WEBSITE_ORIGIN = 'https://go.aarambhagency.in';
 }
 
 function crmReceipt(lead, statusCode = 200) {
@@ -71,7 +72,7 @@ const tierAAnswers = [
     value: '@example', display_value: '@example' }
 ];
 
-test('versioned partial lead forwards a stable idempotency key and returns the CRM receipt', async () => {
+test('completed lead forwards a stable idempotency key and returns the CRM receipt', async () => {
   upsertEnvironment();
   const calls = [];
   global.fetch = async (url, options) => {
@@ -83,12 +84,13 @@ test('versioned partial lead forwards a stable idempotency key and returns the C
   const retry = await submit(base);
   assert.equal(first.statusCode, 201);
   assert.deepEqual(first.body, {
-    lead_id: 'crm-123', lead_session_id: sessionId, saved_revision: 1, status: 'partial'
+    lead_id: 'crm-123', lead_session_id: sessionId, saved_revision: 2, status: 'complete'
   });
   assert.deepEqual(retry.body, first.body);
   assert.equal(calls[0].url, process.env.CRM_LEAD_UPSERT_URL);
   assert.equal(calls[0].options.headers.Authorization, 'Bearer test-only-token');
-  assert.equal(calls[0].options.headers['Idempotency-Key'], `${sessionId}:1`);
+  assert.equal(calls[0].options.headers.Origin, 'https://go.aarambhagency.in');
+  assert.equal(calls[0].options.headers['Idempotency-Key'], `${sessionId}:2`);
   assert.equal(calls[0].options.headers['Idempotency-Key'], calls[1].options.headers['Idempotency-Key']);
   assert.equal(calls[0].options.body, calls[1].options.body);
   assert.equal(calls[0].lead.scoring.lead_score, 15);
@@ -177,7 +179,7 @@ test('CRM and Google Sheets both acknowledge each revision; a Sheets failure ret
   delete process.env.APPS_SCRIPT_URL;
 });
 
-test('completed snapshot keeps session ID, changes key, and recomputes Tier A score', async () => {
+test('completed snapshot recomputes Tier A score and preserves all answers', async () => {
   upsertEnvironment();
   const calls = [];
   global.fetch = async (url, options) => {
@@ -198,7 +200,7 @@ test('completed snapshot keeps session ID, changes key, and recomputes Tier A sc
     lead_id: 'crm-123', lead_session_id: sessionId, saved_revision: 2, status: 'complete'
   });
   assert.equal(calls[1].lead.lead_session_id, sessionId);
-  assert.notEqual(calls[0].key, calls[1].key);
+  assert.equal(calls[1].key, `${sessionId}:2`);
   assert.deepEqual(calls[1].lead.scoring, {
     lead_score: 100, lead_tier: 'Tier A - Hot SQL', is_qualified: true
   });
@@ -215,7 +217,7 @@ test('another form can send flexible answer snapshots without claiming an unveri
   };
   const other = {
     ...base, form_id: 'second_form', form_version: '2026.1', revision: 3,
-    status: 'partial', step_id: 'preferences',
+    status: 'complete', step_id: 'preferences',
     answers: [
       { question_id: 'budget', label: 'Monthly budget', type: 'number', value: 50000, display_value: '₹50,000' },
       { question_id: 'channels', label: 'Channels', type: 'multi_select',
@@ -246,27 +248,18 @@ test('invalid answer IDs and invalid CRM receipts fail with JSON errors', async 
   assert.equal(malformedReceipt.body.error.code, 'INVALID_CRM_RECEIPT');
 });
 
-test('legacy create route remains available and completed answers never fall back to create', async () => {
+test('legacy create cannot receive partial or completed snapshots without an update route', async () => {
   delete process.env.CRM_LEAD_UPSERT_URL;
   process.env.CRM_CREATE_WEBHOOK_URL = 'https://crm.example.test/create';
   delete process.env.CRM_STEP2_UPDATE_URL;
   process.env.CRM_WEBHOOK_TOKEN = 'test-only-token';
-  const calls = [];
-  global.fetch = async (url, options) => {
-    calls.push({ url, lead: JSON.parse(options.body) });
-    return { ok: true, status: 200 };
-  };
-  const partial = await submit(base);
-  assert.equal(partial.statusCode, 200);
-  assert.deepEqual(partial.body, { legacy: true });
-  assert.equal(calls[0].url, process.env.CRM_CREATE_WEBHOOK_URL);
-  assert.equal(calls[0].lead.submission_stage, 'step_1_partial');
-  assert.equal(calls[0].lead.contact.phone_e164, '919876543210');
-  const complete = await submit({ ...base, revision: 2, status: 'complete',
-    step_id: 'qualification', answers: tierAAnswers,
-    meta_capi_data: { ...base.meta_capi_data, step2_qualified_event_id: qualifiedEventId } });
-  assert.equal(complete.statusCode, 503);
-  assert.equal(calls.length, 1);
+  let calls = 0;
+  global.fetch = async () => { calls++; throw new Error('Must not send'); };
+  const partial = await submit({ ...base, revision: 1, status: 'partial', step_id: 'contact' });
+  assert.equal(partial.statusCode, 422);
+  assert.equal(partial.body.error.code, 'FINAL_SUBMISSION_REQUIRED');
+  assert.equal((await submit(base)).statusCode, 503);
+  assert.equal(calls, 0);
 });
 
 function sheetsEnvironment() {
@@ -276,7 +269,7 @@ function sheetsEnvironment() {
   process.env.APPS_SCRIPT_URL = 'https://script.google.com/macros/s/test-only/exec';
 }
 
-test('existing Apps Script setting saves contact and complete answers with the original flat fields', async () => {
+test('existing Apps Script setting saves completed contact and qualification answers with the original flat fields', async () => {
   sheetsEnvironment();
   const calls = [];
   global.fetch = async (url, options) => {
@@ -303,7 +296,7 @@ test('existing Apps Script setting saves contact and complete answers with the o
     assert.equal(call.body.full_name, 'Ramesh Patel');
     assert.equal(call.body.form_location, 'main');
   }
-  assert.equal(calls[0].body.lead_stage, 'partial');
+  assert.equal(calls[0].body.lead_stage, 'complete');
   assert.equal(calls[1].body.lead_stage, 'complete');
   assert.equal(calls[1].body.business_type, 'Clinic / Doctor / Healthcare');
   assert.equal(calls[1].body.ads_situation, "Getting cheap leads that don't pick up or convert");
@@ -395,8 +388,48 @@ test('organic submissions still reach Sheets while server filtering overrides cl
     assert.equal(body.send_meta_events, false);
     assert.equal(body.is_meta_ad_lead, false);
     assert.equal(body.event_id, '');
-    assert.equal(body.fbc, '');
+    assert.equal(body.fbc, 'old-click');
   }
   assert.equal(calls[1].business_type, 'Clinic / Doctor / Healthcare');
   delete process.env.APPS_SCRIPT_URL;
+});
+
+
+test('cached partial requests never reach either CRM or Sheets', async () => {
+  sheetsEnvironment();
+  upsertEnvironment();
+  let calls = 0;
+  global.fetch = async () => { calls++; throw new Error('Unexpected upstream request'); };
+  for (const body of [
+    { ...base, revision: 1, status: 'partial', step_id: 'contact' },
+    { full_name: 'Cached visitor', whatsapp_number: '+919876543210', lead_stage: 'partial' }
+  ]) {
+    const result = await submit(body);
+    assert.equal(result.statusCode, 422);
+    assert.equal(result.body.error.code, 'FINAL_SUBMISSION_REQUIRED');
+  }
+  assert.equal(calls, 0);
+  delete process.env.APPS_SCRIPT_URL;
+});
+
+test('CRM receives attribution for non-ad leads without enabling Meta conversion events', async () => {
+  upsertEnvironment();
+  let forwarded;
+  global.fetch = async (_url, options) => {
+    forwarded = JSON.parse(options.body);
+    return crmReceipt(forwarded);
+  };
+  const raw = { ...base, utms: { ...base.utms, utm_source: 'newsletter',
+    utm_medium: 'email', utm_id: 'campaign-123', utm_source_platform: 'newsletter' },
+    meta_capi_data: { ...base.meta_capi_data, fbclid: 'shared-click',
+      fbc: 'fb.1.123.shared-click', fbp: 'fb.1.123.browser' } };
+  assert.equal((await submit(raw)).statusCode, 200);
+  assert.equal(forwarded.meta_capi_data.fbclid, 'shared-click');
+  assert.equal(forwarded.meta_capi_data.fbc, 'fb.1.123.shared-click');
+  assert.equal(forwarded.meta_capi_data.fbp, 'fb.1.123.browser');
+  assert.equal(forwarded.landing_page_url, base.meta_capi_data.event_source_url);
+  assert.equal(forwarded.utms.utm_id, 'campaign-123');
+  assert.equal(forwarded.utms.utm_source_platform, 'newsletter');
+  assert.equal(forwarded.send_meta_events, false);
+  assert.equal(forwarded.meta_capi_data.step1_lead_event_id, null);
 });

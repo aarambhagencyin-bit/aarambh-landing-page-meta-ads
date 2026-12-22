@@ -1,0 +1,9 @@
+.env*
+.git/
+.vercel/
+.agents/
+.codex/
+node_modules/
+output/
+*.zip
+.DS_Store

@@ -55,6 +55,19 @@ async function freshPage(options = {}) {
   return { context, page, submissions, pageViews, errors, missing };
 }
 
+async function observeLeadEvents(page) {
+  const calls = [];
+  await page.exposeFunction('recordTestLead', (args) => calls.push(args));
+  await page.evaluate(() => {
+    const original = window.fbq;
+    if (original) window.fbq = Object.assign((...args) => {
+      if (args[1] === 'Lead') void window.recordTestLead(args);
+      original(...args);
+    }, original);
+  });
+  return calls;
+}
+
 for (const width of [360, 390, 768, 1440]) {
   test(`all three pages fit at ${width}px and load their assets`, async () => {
     const { context, page, errors, missing } = await freshPage({
@@ -347,8 +360,7 @@ test('autofill in an extra hidden field cannot skip step two or silently discard
       await form.getByLabel('Business category', { exact: true }).waitFor();
       assert.equal(new URL(page.url()).pathname, '/');
       await page.waitForFunction(() => !document.querySelector('[data-lead-capture-root] .btn-submit:disabled'));
-      assert.equal(submissions.length, 1);
-      assert.equal(submissions[0].status, 'partial');
+      assert.equal(submissions.length, 0);
       await form.getByLabel('Business category', { exact: true }).selectOption({ index: 1 });
       await form.getByLabel('What is your biggest challenge?', { exact: true }).selectOption({ index: 1 });
       await form.getByLabel('How soon do you want to start?', { exact: true }).selectOption({ index: 1 });
@@ -356,10 +368,9 @@ test('autofill in an extra hidden field cannot skip step two or silently discard
       await form.getByLabel('Instagram handle', { exact: true }).fill('example');
       await form.getByRole('button', { name: 'Book My Free Call', exact: true }).click();
       await page.waitForURL('**/thank-you.html?delivery=received');
-      assert.equal(submissions.length, 2);
-      assert.equal(submissions[1].status, 'complete');
-      assert.equal(submissions[1].answers.length, 5);
-      assert.equal(submissions[0].lead_session_id, submissions[1].lead_session_id);
+      assert.equal(submissions.length, 1);
+      assert.equal(submissions[0].status, 'complete');
+      assert.equal(submissions[0].answers.length, 5);
     } finally { await context.close(); }
   }
 });
@@ -381,9 +392,8 @@ test('all qualification fields stay visible and Skip preserves valid answers alr
     await form.getByLabel('Instagram handle', { exact: true }).fill('unfinished handle!');
     await form.getByRole('button', { name: 'Skip & Finish', exact: true }).click();
     await page.waitForURL('**/thank-you.html?delivery=received');
-    assert.equal(submissions.length, 2);
-    assert.equal(submissions[0].lead_session_id, submissions[1].lead_session_id);
-    const answers = Object.fromEntries(submissions[1].answers.map((answer) => [answer.question_id, answer.display_value]));
+    assert.equal(submissions.length, 1);
+    const answers = Object.fromEntries(submissions[0].answers.map((answer) => [answer.question_id, answer.display_value]));
     assert.equal(answers.business_category, 'Clinic / Doctor / Healthcare');
     assert.equal(answers.pain_point, "Getting cheap leads that don't pick up or convert");
     assert.equal(answers.website, 'https://example.test/');
@@ -391,7 +401,7 @@ test('all qualification fields stay visible and Skip preserves valid answers alr
   } finally { await context.close(); }
 });
 
-for (const paid of [false, true]) test(`failed ${paid ? 'paid' : 'direct'} contact saving offers recovery without counting a Lead before confirmation`, async () => {
+for (const paid of [false, true]) test(`failed ${paid ? 'paid' : 'direct'} final submission offers recovery without counting a Lead before confirmation`, async () => {
   const { context, page } = await freshPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   const attempts = [];
   let available = false;
@@ -404,11 +414,14 @@ for (const paid of [false, true]) test(`failed ${paid ? 'paid' : 'direct'} conta
   });
   try {
     await page.goto(paid ? `${base}/?utm_source=MetaAds&utm_medium=MetaAds&utm_campaign=retry-check` : base);
+    const leadEvents = await observeLeadEvents(page);
     const form = page.locator('[data-lead-capture-root="top"]');
     await form.locator('input[name="fullName"]').fill('Retry Review');
     await form.locator('input[name="phone"]').fill('9876543210');
     await form.getByRole('button', { name: 'Continue', exact: true }).click();
-    const retry = form.getByRole('button', { name: 'Retry saving contact details', exact: true });
+    assert.equal(attempts.length, 0);
+    await form.getByRole('button', { name: 'Book My Free Call', exact: true }).click();
+    const retry = form.getByRole('button', { name: 'Retry saving submitted details', exact: true });
     await retry.waitFor();
     assert.equal(attempts.length, 2);
     assert.equal(await page.evaluate(() => (window.fbq?.queue || []).filter((event) => event[1] === 'Lead').length), 0);
@@ -418,12 +431,13 @@ for (const paid of [false, true]) test(`failed ${paid ? 'paid' : 'direct'} conta
     assert.ok(gap >= 23, `recovery actions need clear separation: ${gap}`);
     available = true;
     await retry.click();
-    await retry.waitFor({ state: 'detached' });
-    await page.waitForFunction(() => !document.querySelector('[data-lead-capture-root="top"] .btn-submit').disabled);
+    await page.waitForURL('**/thank-you.html?**');
     assert.equal(attempts.length, 3);
     assert.equal(new Set(attempts.map((payload) => payload.lead_session_id)).size, 1);
-    assert.ok(attempts.every((payload) => payload.status === 'partial'));
-    assert.equal(await page.evaluate(() => (window.fbq?.queue || []).filter((event) => event[1] === 'Lead').length), paid ? 1 : 0);
+    assert.ok(attempts.every((payload) => payload.status === 'complete'));
+    assert.deepEqual(attempts[0], attempts[1]);
+    assert.deepEqual(attempts[1], attempts[2]);
+    assert.equal(leadEvents.length, paid ? 1 : 0);
     assert.equal(await form.getByRole('link', { name: 'Send on WhatsApp', exact: true }).count(), 0);
   } finally { await context.close(); }
 });
@@ -461,7 +475,7 @@ test('a rejected final snapshot stays visible and retries with the identical rev
 });
 
 for (const { skip, location } of [{ skip: false, location: 'top' }, { skip: true, location: 'top' }, { skip: false, location: 'main' }]) {
-  test(`form validates, saves both revisions, and redirects (${location}, ${skip ? 'skip optional answers' : 'complete answers'})`, async () => {
+  test(`form validates, sends only completion, and redirects (${location}, ${skip ? 'skip optional answers' : 'complete answers'})`, async () => {
     const { context, page, submissions, errors } = await freshPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
     try {
       await page.goto(base);
@@ -493,11 +507,10 @@ for (const { skip, location } of [{ skip: false, location: 'top' }, { skip: true
         await top.getByRole('button', { name: 'Skip & Finish' }).click();
       }
       await page.waitForURL('**/thank-you.html?**');
-      assert.equal(submissions.length, 2);
-      assert.deepEqual(submissions.map((p) => p.revision), [1, 2]);
-      assert.equal(submissions[0].lead_session_id, submissions[1].lead_session_id);
+      assert.equal(submissions.length, 1);
+      assert.deepEqual(submissions.map((p) => p.revision), [2]);
       assert.equal(submissions[0].form_location, location);
-      assert.equal(submissions[1].answers.length, skip ? 0 : 5);
+      assert.equal(submissions[0].answers.length, skip ? 0 : 5);
       assert.equal(new URL(page.url()).searchParams.get('delivery'), 'received');
       assert.deepEqual(errors, []);
     } finally { await context.close(); }
@@ -564,7 +577,7 @@ test('favicon fallbacks, manifest icons and supplied sharing image are served co
   } finally { await context.close(); }
 });
 
-test('paid PageViews share browser/server IDs and contact capture refreshes late Meta cookies', async () => {
+test('paid PageViews share browser/server IDs and completion refreshes late Meta cookies', async () => {
   const { context, page, submissions, pageViews } = await freshPage({ reducedMotion: 'reduce' });
   try {
     const pageViewReady = page.waitForResponse((res) => res.url().endsWith('/api/meta-pageview'));
@@ -580,21 +593,24 @@ test('paid PageViews share browser/server IDs and contact capture refreshes late
     assert.ok(pageViews[0].fbc.endsWith('.current-paid-click'));
     // Meta's cookie often arrives after the form mounts.
     await context.addCookies([{ name: '_fbp', value: 'fb.1.123.late-browser-cookie', domain: '127.0.0.1', path: '/' }]);
+    const leadEvents = await observeLeadEvents(page);
     const top = page.locator('[data-lead-capture-root="top"]');
     await top.locator('input[name="fullName"]').fill('Matching Review');
     await top.locator('input[name="phone"]').fill('9876543210');
     await top.getByRole('button', { name: 'Continue' }).click();
     await top.getByLabel('Business category', { exact: true }).waitFor();
     await top.locator('.btn-submit:not(:disabled)').waitFor();
-    const browserLead = await page.evaluate(() => window.fbq.queue.find((item) => item[1] === 'Lead'));
+    assert.equal(submissions.length, 0);
+    assert.equal(leadEvents.length, 0);
     await top.getByRole('button', { name: 'Skip & Finish' }).click();
     await page.waitForURL('**/thank-you.html?**');
+    const browserLead = leadEvents[0];
     for (const lead of submissions) {
       assert.equal(lead.meta_capi_data.step1_lead_event_id, browserLead[3].eventID);
       assert.equal(lead.meta_capi_data.external_id, visitorId);
       assert.equal(lead.meta_capi_data.fbp, 'fb.1.123.late-browser-cookie');
     }
-    assert.equal(submissions.length, 2);
+    assert.equal(submissions.length, 1);
     assert.ok(pageViews.every((view) => view.external_id === visitorId));
   } finally { await context.close(); }
 });
@@ -605,7 +621,7 @@ for (const { query, paid } of [
   { query: '?utm_source=google&utm_medium=cpc', paid: false },
   { query: '?utm_source=MetaAds&utm_medium=MetaAds&utm_campaign=any-changing-name', paid: true }
 ]) {
-  test(`campaign counting is ${paid ? 'enabled' : 'disabled'} while both revisions still save: ${query || 'plain URL'}`, async () => {
+  test(`campaign counting is ${paid ? 'enabled' : 'disabled'} while the completed submission saves: ${query || 'plain URL'}`, async () => {
     const { context, page, submissions } = await freshPage({ reducedMotion: 'reduce' });
     try {
       // Seed an old paid visit and Meta cookies: the current URL must still win.
@@ -619,11 +635,12 @@ for (const { query, paid } of [
       await top.getByLabel('Business category', { exact: true }).waitFor();
       await top.locator('.btn-submit:not(:disabled)').waitFor();
       const leads = await page.evaluate(() => (window.fbq?.queue || []).filter((event) => event[1] === 'Lead').length);
-      assert.equal(leads, paid ? 1 : 0);
+      assert.equal(leads, 0);
+      assert.equal(submissions.length, 0);
       assert.equal(await page.locator('script[src*="connect.facebook.net"]').count(), paid ? 1 : 0);
       await top.getByRole('button', { name: 'Skip & Finish' }).click();
       await page.waitForURL('**/thank-you.html?**');
-      assert.equal(submissions.length, 2);
+      assert.equal(submissions.length, 1);
       for (const payload of submissions) {
         assert.equal(payload.send_meta_events, paid);
         assert.equal(payload.is_meta_ad_lead, paid);

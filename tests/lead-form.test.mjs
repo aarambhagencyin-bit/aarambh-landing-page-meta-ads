@@ -120,7 +120,7 @@ test('failed webhook is retried once, queued, and replayed later', async () => {
   };
   const lead = {
     schema_version: 2, form_id: 'meta_ads_landing', lead_session_id: 'session-1',
-    revision: 1, status: 'partial'
+    revision: 2, status: 'complete'
   };
   let calls = 0;
   globalThis.fetch = async (url) => {
@@ -141,9 +141,10 @@ test('failed webhook is retried once, queued, and replayed later', async () => {
     assert.equal(options.mode, 'same-origin');
     assert.equal(options.headers['Content-Type'], 'application/json');
     assert.equal(options.headers.Authorization, undefined);
+    assert.equal(options.headers['Idempotency-Key'], 'session-1:2');
     assert.equal(JSON.parse(options.body).lead_session_id, 'session-1');
     return { ok: true, json: async () => ({
-      lead_id: 'crm-1', lead_session_id: 'session-1', saved_revision: 1, status: 'partial'
+      lead_id: 'crm-1', lead_session_id: 'session-1', saved_revision: 2, status: 'complete'
     }) };
   };
   await webhook.flushPendingWebhooks();
@@ -165,7 +166,7 @@ test('a delivered full snapshot clears older queued revisions for that lead', as
     if (url.includes('visitor-context')) return { ok: true, json: async () => ({ required: false }) };
     throw new Error('offline');
   };
-  await webhook.sendWebhook(partial);
+  store.set('aarambh_pending_crm_webhooks', JSON.stringify([partial]));
   const complete = { ...partial, revision: 2, status: 'complete' };
   globalThis.fetch = async (url) => url.includes('visitor-context')
     ? { ok: true, json: async () => ({ required: false }) }
@@ -184,7 +185,7 @@ test('network retry reuses the original timestamp and signed visitor context', a
     setItem: (key, value) => { store.set(key, value); }
   };
   const payload = { schema_version: 2, form_id: 'meta_ads_landing',
-    lead_session_id: 'session-retry', revision: 1, status: 'partial',
+    lead_session_id: 'session-retry', revision: 2, status: 'complete',
     submitted_at: '2026-12-21T10:00:00.000Z' };
   const bodies = [];
   globalThis.fetch = async (url, options) => {
@@ -269,8 +270,8 @@ test('plain visits reset previous paid UTMs and cannot inherit Meta cookies for 
   assert.equal(direct.utms.utm_source, null);
   assert.equal(direct.utms.utm_medium, null);
   assert.equal(direct.fbclid, null);
-  assert.equal(direct.fbp, null);
-  assert.equal(direct.fbc, null);
+  assert.equal(direct.fbp, 'fb.browser');
+  assert.equal(direct.fbc, 'fb.1.123.old-click');
   assert.equal(direct.event_source_url, 'https://example.test/');
 });
 
@@ -285,5 +286,21 @@ test('non-ad payloads retain contact and answers but suppress both Meta event ID
   assert.equal(data.send_meta_events, false);
   assert.equal(data.meta_capi_data.step1_lead_event_id, null);
   assert.equal(data.meta_capi_data.step2_qualified_event_id, null);
-  assert.equal(data.meta_capi_data.fbp, null);
+  assert.equal(data.meta_capi_data.fbp, 'stale-fbp');
+});
+
+
+test('partial submissions and stale partial queue entries are never sent', async () => {
+  const oldPartial = { schema_version: 2, form_id: 'meta_ads_landing',
+    lead_session_id: 'old-session', revision: 1, status: 'partial' };
+  const store = new Map([['aarambh_pending_crm_webhooks', JSON.stringify([oldPartial])]]);
+  globalThis.localStorage = { getItem: (key) => store.get(key) || null,
+    setItem: (key, value) => store.set(key, value) };
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; throw new Error('Must not send partial leads'); };
+  const result = await webhook.sendWebhook(oldPartial);
+  assert.equal(result.queued, false);
+  assert.equal(result.error.code, 'FINAL_SUBMISSION_REQUIRED');
+  await webhook.flushPendingWebhooks();
+  assert.equal(calls, 0);
 });

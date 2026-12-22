@@ -1,3 +1,5 @@
+> Current CRM form behavior (22 December 2026): the landing page submits only when finished. Continue sends no lead and fires no browser Lead. The CRM receives one completed snapshot and available attribution; a paid browser Lead follows confirmed delivery. Earlier partial/contact-capture checks below describe the previous rollout. Use [the current CRM contract](crm-lead-contract.md) for the final-only flow.
+
 # Deploy and verify Meta tracking
 
 The December 21 screenshots show several different event/report windows. They do not establish that every Lead has a 6.1 match score or that all current submissions are duplicated.

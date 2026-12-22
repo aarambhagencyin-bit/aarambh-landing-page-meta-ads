@@ -21,7 +21,7 @@ async function health(environment, query = { action: 'health' }) {
 test('health detects contact-only CRM fallback that explains partial_only without sending a lead', async () => {
   const status = await health({ CRM_CREATE_WEBHOOK_URL: 'https://private-crm.example/create', CRM_WEBHOOK_TOKEN: 'private-test-token' });
   assert.equal(status.destination, 'crm_legacy');
-  assert.equal(status.contact_route_configured, true);
+  assert.equal(status.contact_route_configured, false);
   assert.equal(status.completion_route_configured, false);
 });
 test('health reports Sheets precedence over legacy CRM, and upsert precedence over Sheets', async () => {
@@ -29,10 +29,11 @@ test('health reports Sheets precedence over legacy CRM, and upsert precedence ov
     CRM_CREATE_WEBHOOK_URL: 'https://private-crm.example/create', CRM_WEBHOOK_TOKEN: 'private-test-token' };
   let status = await health(environment);
   assert.equal(status.destination, 'google_sheets');
-  assert.equal(status.contact_route_configured, true);
+  assert.equal(status.contact_route_configured, false);
   assert.equal(status.completion_route_configured, true);
   status = await health({ ...environment, CRM_LEAD_UPSERT_URL: 'https://private-crm.example/upsert' });
   assert.equal(status.destination, 'crm_upsert');
+  assert.equal(status.submission_policy, 'completed_only');
   assert.equal(status.google_sheets_also_configured, true);
 });
 test('health reports absent configuration and missing CRM credentials without claiming readiness', async () => {

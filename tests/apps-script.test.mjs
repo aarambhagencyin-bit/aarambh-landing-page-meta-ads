@@ -95,7 +95,6 @@ for (const paid of [false, true]) test(`actual ${paid ? 'Meta UTM' : 'direct'} w
     assert.equal(res.code, 200);
   }
   try {
-    await send(buildLeadPayload({ ...input, stage: 'step_1_partial', qualification: empty, qualifiedEventId: null }));
     const completed = buildLeadPayload({ ...input, stage: 'step_2_completed', qualification,
       qualifiedEventId: paid ? '33333333-3333-4333-8333-333333333333' : null });
     await send(completed); await send(completed);
@@ -120,7 +119,7 @@ for (const paid of [false, true]) test(`actual ${paid ? 'Meta UTM' : 'direct'} w
       assert.equal(app.events[0].custom_data.utm_campaign, 'campaign-name-can-change');
       assert.equal(app.events[0].user_data.fbc, input.meta.fbc);
     }
-    assert.equal(app.emails.length, 2); // one contact alert, one completion alert; retries do not resend
+    assert.equal(app.emails.length, 1); // one completed enquiry alert; retries do not resend
   } finally {
     if (previous.url === undefined) delete process.env.APPS_SCRIPT_URL; else process.env.APPS_SCRIPT_URL = previous.url;
     if (previous.upsert === undefined) delete process.env.CRM_LEAD_UPSERT_URL; else process.env.CRM_LEAD_UPSERT_URL = previous.upsert;

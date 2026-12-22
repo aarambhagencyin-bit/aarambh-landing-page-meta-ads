@@ -1,13 +1,13 @@
 # CRM lead submission contract (version 2)
 
-Each landing page owns its questions and layout. It sends a full snapshot after contact details and after every later step. Every form requires a phone number. The CRM exposes one authenticated create-or-update endpoint, configured locally as `CRM_LEAD_UPSERT_URL` (suggested CRM path: `POST /api/webhooks/lead-submissions`). The browser calls only the same-origin `/api/lead` relay; the Bearer token is server-side.
+Each landing page owns its questions and layout. This landing page sends a single full snapshot only when the visitor finishes the form. Every form requires a phone number. The CRM exposes one authenticated create-or-update endpoint, configured locally as `CRM_LEAD_UPSERT_URL` (suggested CRM path: `POST /api/webhooks/lead-submissions`). The browser calls only the same-origin `/api/lead` relay; the Bearer token is server-side.
 
 ## Request
 
 ```http
 POST /api/webhooks/lead-submissions
 Authorization: Bearer <server-side-token>
-Idempotency-Key: <stable opaque key for form + session + revision>
+Idempotency-Key: <lead_session_id>:<revision>
 Content-Type: application/json
 ```
 
@@ -62,9 +62,11 @@ Content-Type: application/json
 }
 ```
 
-The first contact submission uses `revision: 1`, `status: "partial"`, `step_id: "contact"`, and `answers: []`. On each later step, increase `revision` and resend every answer collected so far. `status` becomes `complete` only at the final step. `form_id` and `question_id` are stable IDs; `form_version` identifies the page's question set. Display labels are stored for CRM readability and are not routing keys. Answer `value` may be a string, finite number, boolean, string array, or `null`; `display_value` may be a string, string array, or `null`. `meta_capi_data` and `utms` are optional for other forms.
+This page sends `revision: 2`, `status: "complete"`, and `step_id: "qualification"` as its first and only snapshot. The CRM must accept a completed snapshot without a preceding partial. Continue does not submit, and the server rejects partial requests from old cached clients. A retry preserves the exact original body and `SESSION_ID:REVISION` key. One key identifies one submission, not every future enquiry from the same person.
 
-The current Meta ads landing page has two revisions and calculates its score in the trusted relay. Other form IDs are accepted with `scoring: null` until their own scoring rules are added to the relay. The CRM must save every score tier, including unqualified leads.
+`form_id` and `question_id` are stable IDs; `form_version` identifies the question set. Labels make answers readable. The optional answers array contains all supplied values. `contact.phone_e164` carries the phone; this form does not collect email. `landing_page_url` repeats the event source URL, and `referrer_url` is included when available. The server sends `Origin` from `CRM_WEBSITE_ORIGIN` for the approved-domain check.
+
+The landing page has two UI steps but sends only the completed revision, with its score calculated in the trusted relay. Other form IDs are accepted with `scoring: null` until their own scoring rules are added to the relay. The CRM must save every score tier, including unqualified leads.
 
 ## Response
 
@@ -93,11 +95,11 @@ For errors, return JSON with an HTTP 4xx or 5xx status:
 - Treat `Idempotency-Key` as opaque. The relay generates one stable key for each `(form_id, lead_session_id, revision)`; retries reuse it.
 - Validate the common envelope and phone number. The page relay validates its own question choices and recalculates its score before forwarding.
 
-The existing CRM create webhook remains in use for contact capture while the new upsert endpoint is unavailable. It cannot update the same lead. The local relay will switch all revisions to the new endpoint when `CRM_LEAD_UPSERT_URL` is configured.
+Use `CRM_LEAD_UPSERT_URL` for this form. The server token is `CRM_WEBHOOK_TOKEN`; both belong in hosting environment settings. The public browser bundle calls only `/api/lead`. The verified production origin for Approved website domains is `https://go.aarambhagency.in`.
 
 
 ## Ad attribution versus lead storage
 
 All enquiries are stored regardless of their marketing source. `is_meta_ad_lead` and `send_meta_events` are computed from current-visit UTM source and medium. The owner's current ad links use `utm_source=MetaAds&utm_medium=MetaAds`; the campaign name is unrestricted. Standard Meta paid UTMs are supported too. `fbclid` or a Meta cookie alone never enables conversion events.
 
-For non-ad leads, `meta_capi_data.step1_lead_event_id` and `step2_qualified_event_id` are null, as are `fbclid`, `fbc` and `fbp`. The relay still validates and stores contact/qualification data, and does not require Meta event IDs on non-ad submissions. CRM integrations **must honor `send_meta_events: false`** before sending any Meta Lead or QualifiedLead; do not generate replacement event IDs for excluded records. Apps Script receives the same flags and an empty flat `event_id` for non-ad leads. The updated Apps Script in `integrations/google-apps-script/Code.gs` also filters the manual qualified-lead dropdown by the row's source/medium.
+For non-ad leads, `meta_capi_data.step1_lead_event_id` and `step2_qualified_event_id` are null. Attribution is retained regardless of event eligibility: URL `fbclid`, cookie `_fbc` as `fbc`, cookie `_fbp` as `fbp`, all bounded `utm_*` parameters, the page URL and browser user agent. Missing identifiers are null. The relay validates and stores completed contact/qualification data, and does not require Meta event IDs on non-ad submissions. CRM integrations **must honor `send_meta_events: false`** before sending any Meta Lead or QualifiedLead; do not generate replacement event IDs for excluded records. Apps Script receives the same flags and an empty flat `event_id` for non-ad leads. The updated Apps Script in `integrations/google-apps-script/Code.gs` also filters the manual qualified-lead dropdown by the row's source/medium.

@@ -6,7 +6,7 @@ const UTM_KEYS = [
   'ad_id', 'adset_id', 'campaign_id'
 ] as const;
 
-export type Utms = Record<(typeof UTM_KEYS)[number], string | null>;
+export type Utms = Record<(typeof UTM_KEYS)[number], string | null> & Record<string, string | null>;
 
 export type MetaTracking = {
   external_id: string | null;
@@ -47,18 +47,20 @@ export function captureMetaTracking(confirmedUtms?: Utms): MetaTracking {
   } catch { /* unavailable */ }
   const query = new URLSearchParams(window.location.search);
   const utms = confirmedUtms || Object.fromEntries(
-    UTM_KEYS.map((key) => [key, query.get(key) || null])
+    [...new Set([...UTM_KEYS, ...Array.from(query.keys())
+      .filter((key) => /^utm_[a-z0-9_]{1,64}$/.test(key)).slice(0, 30)])]
+      .map((key) => [key, query.get(key) || null])
   ) as Utms;
   const eligible = isMetaAdVisit(utms);
-  const fbclid = eligible ? query.get('fbclid') || (confirmedUtms ? saved.fbclid : null) || null : null;
+  const fbclid = query.get('fbclid') || (confirmedUtms ? saved.fbclid : null) || null;
   const storedFbc = cookie('_fbc');
   const fbc = fbclid ? (storedFbc?.endsWith(`.${fbclid}`) ? storedFbc :
-    saved.fbclid === fbclid && saved.fbc ? saved.fbc : `fb.1.${Date.now()}.${fbclid}`) : null;
+    saved.fbclid === fbclid && saved.fbc ? saved.fbc : `fb.1.${Date.now()}.${fbclid}`) : storedFbc;
   const tracking: MetaTracking = {
     external_id: eligible ? getMetaExternalId() : null,
     fbclid,
     fbc,
-    fbp: eligible ? cookie('_fbp') : null,
+    fbp: cookie('_fbp'),
     client_ip_address: null,
     client_user_agent: navigator.userAgent,
     event_source_url: window.location.href,

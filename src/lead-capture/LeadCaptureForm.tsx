@@ -4,7 +4,7 @@ import {
   calculateLeadScore, normaliseIndianPhone, type Qualification
 } from './leadScoring';
 import { captureMetaTracking, fireStep1LeadEvent, type MetaTracking } from './metaTracking';
-import { flushPendingWebhooks, sendWebhook, type DeliveryResult } from './webhook';
+import { flushPendingWebhooks, sendWebhook } from './webhook';
 import { buildLeadPayload, type FormSubmission } from './payload';
 import { confirmationStatus, redirectToThankYou } from './confirmation';
 import { formProgress } from './formProgress';
@@ -64,16 +64,14 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
   const [websiteText, setWebsiteText] = useState('');
   const [instagramText, setInstagramText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [savingStepOne, setSavingStepOne] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [needsWhatsApp, setNeedsWhatsApp] = useState(false);
   const tracking = useRef<MetaTracking | null>(null);
   const ids = useRef<SessionIds | null>(null);
   const browserLeadSent = useRef(false);
-  const stepOneDelivery = useRef<Promise<DeliveryResult> | null>(null);
-  const stepOnePayload = useRef<FormSubmission | null>(null);
   const stepTwoPayload = useRef<FormSubmission | null>(null);
+  const submitting = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -106,7 +104,7 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
 
   function startLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || stepOneDelivery.current) return;
+    if (busy || step !== 1) return;
     if (fullName.trim().length < 2) {
       setError('Please enter your full name.');
       return;
@@ -120,24 +118,7 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
       ids.current = { session: uuidV4(), step1Event: uuidV4() };
       tracking.current = captureMetaTracking();
     }
-    const payload = buildPayload('step_1_partial', EMPTY_QUALIFICATION, null);
-    stepOnePayload.current = payload;
     setStep(2);
-    saveContactDetails(payload);
-  }
-
-  function saveContactDetails(payload: FormSubmission) {
-    setSavingStepOne(true);
-    setNeedsWhatsApp(false);
-    setNotice('Saving your contact details…');
-    stepOneDelivery.current = sendWebhook(payload);
-    void stepOneDelivery.current.then((result) => {
-      setSavingStepOne(false);
-      setNotice('');
-      setNeedsWhatsApp(!result.delivered);
-      if (result.error) setError(result.error.message);
-      if (result.delivered) confirmBrowserLead();
-    });
   }
 
   function confirmBrowserLead() {
@@ -147,12 +128,12 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
   }
 
   async function finishLead(skip: boolean) {
-    if (busy) return;
+    if (submitting.current) return;
     setError('');
     const website = normaliseWebsite(websiteText);
     const instagram = normaliseInstagram(instagramText);
     const validInstagram = !instagram || /^@[a-zA-Z0-9._]{1,30}$/.test(instagram);
-    if (!skip) {
+    if (!skip && !stepTwoPayload.current) {
       if (websiteText.trim() && !website) {
         setError('Enter a valid business website, or leave it empty.');
         return;
@@ -165,21 +146,11 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
     // Skipping extra questions keeps valid details already shared. It must not
     // erase answers or block submission on an unfinished optional link.
     const answers = { ...qualification, website, instagram: validInstagram ? instagram : null };
+    submitting.current = true;
     setBusy(true);
+    setNeedsWhatsApp(false);
     setNotice('Saving your details…');
     try {
-      const stepOneResult = stepOneDelivery.current
-        ? await stepOneDelivery.current : { delivered: false, queued: false };
-      if (stepOneResult.error) {
-        setError(stepOneResult.error.message);
-        setNeedsWhatsApp(true);
-        return;
-      }
-      if (!stepOneResult.delivered) {
-        setError('Your contact details are still waiting to be saved. Please retry before finishing.');
-        setNeedsWhatsApp(true);
-        return;
-      }
       if (!stepTwoPayload.current) {
         const score = calculateLeadScore({ fullName, phone, qualification: answers });
         const qualifiedEventId = score.lead_score >= 80 ? uuidV4() : null;
@@ -187,24 +158,26 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
       }
       const payload = stepTwoPayload.current;
       const stepTwoResult = await sendWebhook(payload);
-      if (stepTwoResult.error) {
-        setError(stepTwoResult.error.message);
+      if (!stepTwoResult.delivered) {
+        setError(stepTwoResult.error?.message || (stepTwoResult.queued
+          ? 'Your submission is saved in this browser, but delivery is not confirmed. Please retry or send it on WhatsApp.'
+          : 'We could not save your details. Please retry or send them on WhatsApp.'));
         setNeedsWhatsApp(true);
         return;
       }
-      if (stepTwoResult.delivered) confirmBrowserLead();
+      confirmBrowserLead();
       redirectToThankYou({
-        status: confirmationStatus(stepOneResult, stepTwoResult),
+        status: confirmationStatus({ delivered: false, queued: false }, stepTwoResult),
         is_meta_ad_lead: isMetaAdVisit((tracking.current || captureMetaTracking()).utms),
         full_name: fullName.trim(), phone_e164: `91${phone}`, qualification: answers
       });
     } catch {
-      redirectToThankYou({
-        status: 'failed', is_meta_ad_lead: isMetaAdVisit((tracking.current || captureMetaTracking()).utms), full_name: fullName.trim(),
-        phone_e164: `91${phone}`, qualification: answers
-      });
+      setError('We could not save your details. Please retry or send them on WhatsApp.');
+      setNeedsWhatsApp(true);
     } finally {
+      submitting.current = false;
       setBusy(false);
+      setNotice('');
     }
   }
 
@@ -265,7 +238,7 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
             <button className="btn btn-cta btn-submit flex w-full items-center justify-center gap-2" type="submit" disabled={busy}>
               {busy && <Spinner />} <span className="btn-label">Continue</span><ButtonArrow />
             </button>
-            <p className="field-note form-consent">By continuing, you agree we may save your details and contact you about this enquiry. <a className="underline" href="privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
+            <p className="field-note form-consent">Your details are sent when you finish the form. By submitting, you agree we may contact you about this enquiry. <a className="underline" href="privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
           </div>
         </form>
       ) : (
@@ -273,7 +246,7 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
           <div className="form-step active">
             <div className="input-group">
               <label className="step-field-label" htmlFor={`${location}-category`}>Business category</label>
-              <select id={`${location}-category`} className="form-input" value={qualification.business_category || ''}
+              <select id={`${location}-category`} className="form-input" disabled={Boolean(stepTwoPayload.current)} value={qualification.business_category || ''}
                 onChange={(event) => setQualification({ ...qualification, business_category: event.target.value || null })}>
                 <option value="">Select your business category</option>
                 {BUSINESS_CATEGORIES.map((value) => <option key={value} value={value}>{value}</option>)}
@@ -281,7 +254,7 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
             </div>
             <div className="input-group">
               <label className="step-field-label" htmlFor={`${location}-challenge`}>What is your biggest challenge?</label>
-              <select id={`${location}-challenge`} className="form-input" value={qualification.pain_point || ''}
+              <select id={`${location}-challenge`} className="form-input" disabled={Boolean(stepTwoPayload.current)} value={qualification.pain_point || ''}
                 onChange={(event) => setQualification({ ...qualification, pain_point: event.target.value || null })}>
                 <option value="">Select your main challenge</option>
                 {PAIN_POINTS.map((value, index) => <option key={value} value={value}>{CHALLENGE_LABELS[index]}</option>)}
@@ -289,7 +262,7 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
             </div>
             <div className="input-group">
               <label className="step-field-label" htmlFor={`${location}-timeline`}>How soon do you want to start?</label>
-              <select id={`${location}-timeline`} className="form-input" value={qualification.start_timeline || ''}
+              <select id={`${location}-timeline`} className="form-input" disabled={Boolean(stepTwoPayload.current)} value={qualification.start_timeline || ''}
                 onChange={(event) => setQualification({ ...qualification, start_timeline: event.target.value || null })}>
                 <option value="">Select a start time</option>
                 {START_TIMELINES.map((value, index) => <option key={value} value={value}>{TIMELINE_LABELS[index]}</option>)}
@@ -299,34 +272,32 @@ export default function LeadCaptureForm({ location }: { location: 'top' | 'main'
               <div className="input-group">
                 <label className="step-field-label" htmlFor={`${location}-website`}>Business website</label>
                 <input id={`${location}-website`} className="form-input" type="text" inputMode="url" placeholder="yourbusiness.com"
-                  value={websiteText} onChange={(event) => setWebsiteText(event.target.value)} />
+                  disabled={Boolean(stepTwoPayload.current)} value={websiteText} onChange={(event) => setWebsiteText(event.target.value)} />
               </div>
               <div className="input-group">
                 <label className="step-field-label" htmlFor={`${location}-instagram`}>Instagram handle</label>
                 <div className="phone-input-wrap">
                   <span className="phone-prefix" aria-hidden="true">@</span>
                   <input id={`${location}-instagram`} className="form-input phone-field" type="text" placeholder="yourbusiness"
-                    value={instagramText.replace(/^@/, '')} onChange={(event) => setInstagramText(event.target.value.replace(/^@/, ''))} />
+                    disabled={Boolean(stepTwoPayload.current)} value={instagramText.replace(/^@/, '')} onChange={(event) => setInstagramText(event.target.value.replace(/^@/, ''))} />
                 </div>
               </div>
             </div>
             {error && <p className="mb-3 text-sm form-error" role="alert">{error}</p>}
-            <button className="btn btn-cta btn-submit flex w-full items-center justify-center gap-2" type="submit" disabled={busy || savingStepOne}>
-              {(busy || savingStepOne) && <Spinner />} <span className="btn-label">Book My Free Call</span><ButtonArrow />
+            <button className="btn btn-cta btn-submit flex w-full items-center justify-center gap-2" type="submit" disabled={busy}>
+              {busy && <Spinner />} <span className="btn-label">Book My Free Call</span><ButtonArrow />
             </button>
             <button className="form-skip-action text-sm font-semibold form-muted underline disabled:opacity-50" type="button"
-              onClick={() => { void finishLead(true); }} disabled={busy || savingStepOne}>Skip &amp; Finish</button>
+              onClick={() => { void finishLead(true); }} disabled={busy}>Skip &amp; Finish</button>
           </div>
         </form>
       )}
 
       {notice && <p className="mt-4 text-center text-sm form-muted" role="status" aria-live="polite">{notice}</p>}
       {needsWhatsApp && <div className="form-delivery-actions">
-        <button className="btn btn-retry" type="button" disabled={busy || savingStepOne}
-          onClick={() => { if (busy || savingStepOne) return;
-            if (stepTwoPayload.current) void finishLead(true);
-            else if (stepOnePayload.current) saveContactDetails(stepOnePayload.current); }}>
-          {stepTwoPayload.current ? 'Retry saving submitted details' : 'Retry saving contact details'}
+        <button className="btn btn-retry" type="button" disabled={busy}
+          onClick={() => { void finishLead(true); }}>
+          Retry saving submitted details
         </button>
         <a className="btn btn-wa" href={whatsAppUrl} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
       </div>}

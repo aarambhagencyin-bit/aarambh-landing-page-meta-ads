@@ -104,7 +104,9 @@ function normaliseTracking(data) {
   if (raw != null && !plainObject(raw)) return null;
   if (data.utms != null && !plainObject(data.utms)) return null;
   const utms = {};
-  for (const key of UTM_KEYS) utms[key] = optionalText(data.utms?.[key], 256);
+  const keys = new Set([...UTM_KEYS, ...Object.keys(data.utms || {})
+    .filter((key) => /^utm_[a-z0-9_]{1,64}$/.test(key)).slice(0, 30)]);
+  for (const key of keys) utms[key] = optionalText(data.utms?.[key], 256);
   if (raw == null) return { meta_capi_data: undefined, utms };
   return {
     meta_capi_data: {
@@ -168,9 +170,6 @@ function knownFormAnswers(data) {
   if (!data.send_meta_events) {
     meta.external_id = null;
     meta.step1_lead_event_id = null;
-    meta.fbclid = null;
-    meta.fbc = null;
-    meta.fbp = null;
   }
   meta.step2_qualified_event_id = data.send_meta_events && scoring.is_qualified && data.status === 'complete'
     ? meta.step2_qualified_event_id : null;
@@ -333,12 +332,12 @@ module.exports = async (req, res) => {
     const upsert = Boolean(process.env.CRM_LEAD_UPSERT_URL);
     const sheets = Boolean(process.env.APPS_SCRIPT_URL);
     const crmToken = Boolean(process.env.CRM_WEBHOOK_TOKEN);
-    const partial = upsert ? crmToken : sheets || (crmToken && Boolean(process.env.CRM_CREATE_WEBHOOK_URL));
     const complete = upsert ? crmToken : sheets || (crmToken && Boolean(process.env.CRM_STEP2_UPDATE_URL));
     const status = {
       destination: upsert ? 'crm_upsert' : sheets ? 'google_sheets' : process.env.CRM_CREATE_WEBHOOK_URL ? 'crm_legacy' : 'unconfigured',
       google_sheets_also_configured: upsert && sheets,
-      contact_route_configured: partial,
+      contact_route_configured: false,
+      submission_policy: 'completed_only',
       completion_route_configured: complete,
       upstream_connectivity_verified: false
     };
@@ -374,6 +373,10 @@ module.exports = async (req, res) => {
   let raw = req.body;
   if (typeof raw === 'string') {
     try { raw = JSON.parse(raw); } catch { return error(res, 400, 'INVALID_JSON', 'Invalid JSON'); }
+  }
+  // Older cached forms and queues must not create leads at the contact step.
+  if (plainObject(raw) && (raw.status === 'partial' || raw.lead_stage === 'partial')) {
+    return error(res, 422, 'FINAL_SUBMISSION_REQUIRED', 'Please reload the page and finish the form before submitting.');
   }
   // Cached copies of the old landing page still send the original flat shape.
   if (plainObject(raw) && raw.schema_version == null && process.env.APPS_SCRIPT_URL) {
@@ -432,6 +435,7 @@ module.exports = async (req, res) => {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
         'Authorization': `Bearer ${token}`,
+        ...(process.env.CRM_WEBSITE_ORIGIN ? { Origin: new URL(process.env.CRM_WEBSITE_ORIGIN).origin } : {}),
         'Idempotency-Key': idempotencyKey
       },
       body: JSON.stringify(upsert ? lead : legacyPayload(lead)),

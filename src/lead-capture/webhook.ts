@@ -26,6 +26,7 @@ function readQueue(): FormSubmission[] {
     const value = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
     return Array.isArray(value) ? value.filter((item): item is FormSubmission =>
       item?.schema_version === 2 && typeof item.form_id === 'string' &&
+      item.status === 'complete' &&
       typeof item.lead_session_id === 'string' && Number.isInteger(item.revision)) : [];
   } catch { return []; }
 }
@@ -88,7 +89,8 @@ async function post(payload: FormSubmission): Promise<LeadReceipt | undefined> {
     method: 'POST',
     mode: 'same-origin',
     keepalive: true,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json',
+      'Idempotency-Key': `${payload.lead_session_id}:${payload.revision}` },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(25000)
   });
@@ -118,6 +120,9 @@ async function post(payload: FormSubmission): Promise<LeadReceipt | undefined> {
 }
 
 export async function sendWebhook(payload: FormSubmission): Promise<DeliveryResult> {
+  if (payload.status !== 'complete') return { delivered: false, queued: false, error: {
+    status: 422, code: 'FINAL_SUBMISSION_REQUIRED', message: 'Please finish the form before submitting.'
+  } };
   // Persist before the request so an interrupted page can retry on the next visit.
   const entry = enqueue(payload);
   if (entry.conflict) return { delivered: false, queued: true, error: {
