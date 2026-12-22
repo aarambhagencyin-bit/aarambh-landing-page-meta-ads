@@ -90,6 +90,7 @@ test('completed lead forwards a stable idempotency key and returns the CRM recei
   assert.equal(calls[0].url, process.env.CRM_LEAD_UPSERT_URL);
   assert.equal(calls[0].options.headers.Authorization, 'Bearer test-only-token');
   assert.equal(calls[0].options.headers.Origin, 'https://go.aarambhagency.in');
+  assert.equal(calls[0].options.headers['X-Form-Origin'], 'https://go.aarambhagency.in');
   assert.equal(calls[0].options.headers['Idempotency-Key'], `${sessionId}:2`);
   assert.equal(calls[0].options.headers['Idempotency-Key'], calls[1].options.headers['Idempotency-Key']);
   assert.equal(calls[0].options.body, calls[1].options.body);
@@ -410,6 +411,30 @@ test('cached partial requests never reach either CRM or Sheets', async () => {
   }
   assert.equal(calls, 0);
   delete process.env.APPS_SCRIPT_URL;
+});
+
+test('browser origin must match the website and X-Form-Origin comes from the server URL', async () => {
+  upsertEnvironment();
+  const calls = [];
+  global.fetch = async (_url, options) => {
+    calls.push(options);
+    return crmReceipt(JSON.parse(options.body));
+  };
+  for (const origin of ['https://unrelated.example', 'null', 'https://go.aarambhagency.in.evil.example']) {
+    const res = response();
+    await leadHandler({ method: 'POST', url: '/api/lead', body: base,
+      headers: { host: 'go.aarambhagency.in', 'x-forwarded-proto': 'https', origin } }, res);
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.body.error.code, 'ORIGIN_NOT_ALLOWED');
+  }
+  assert.equal(calls.length, 0);
+  const res = response();
+  await leadHandler({ method: 'POST', url: '/api/lead', body: base,
+    headers: { host: 'go.aarambhagency.in', 'x-forwarded-proto': 'https',
+      origin: 'https://go.aarambhagency.in', 'x-form-origin': 'https://unrelated.example' } }, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].headers['X-Form-Origin'], 'https://go.aarambhagency.in');
 });
 
 test('CRM receives attribution for non-ad leads without enabling Meta conversion events', async () => {

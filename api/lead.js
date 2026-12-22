@@ -33,6 +33,16 @@ function optionalText(value, limit = 2048) {
     ? value.trim().slice(0, limit) : null;
 }
 
+function requestOrigin(req) {
+  try { return new URL(req.url).origin; } catch { /* Vercel also supplies relative URLs. */ }
+  const host = req.headers?.host;
+  const protocol = req.headers?.['x-forwarded-proto'] === 'https' || req.socket?.encrypted ? 'https' : 'http';
+  try {
+    return host ? new URL(`${protocol}://${host}`).origin :
+      process.env.CRM_WEBSITE_ORIGIN ? new URL(process.env.CRM_WEBSITE_ORIGIN).origin : null;
+  } catch { return null; }
+}
+
 function visitorIp(req) {
   const forwarded = req.headers?.['x-forwarded-for'] || req.headers?.['x-real-ip'] || req.socket?.remoteAddress;
   const value = String(Array.isArray(forwarded) ? forwarded[0] : forwarded || '').split(',')[0].trim();
@@ -325,6 +335,11 @@ async function forwardToSheets(data, res) {
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  const siteOrigin = requestOrigin(req);
+  const browserOrigin = req.headers?.origin;
+  if (browserOrigin && browserOrigin !== siteOrigin) {
+    return error(res, 403, 'ORIGIN_NOT_ALLOWED', 'This form must be submitted from the website.');
+  }
   const action = req.query?.action || new URLSearchParams(String(req.url || '').split('?')[1] || '').get('action');
   if (req.method === 'GET' && action === 'health') {
     // Configuration only: never contact upstreams, expose URLs/tokens, save a
@@ -435,7 +450,10 @@ module.exports = async (req, res) => {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
         'Authorization': `Bearer ${token}`,
-        ...(process.env.CRM_WEBSITE_ORIGIN ? { Origin: new URL(process.env.CRM_WEBSITE_ORIGIN).origin } : {}),
+        ...(siteOrigin ? {
+          Origin: siteOrigin,
+          'X-Form-Origin': siteOrigin
+        } : {}),
         'Idempotency-Key': idempotencyKey
       },
       body: JSON.stringify(upsert ? lead : legacyPayload(lead)),

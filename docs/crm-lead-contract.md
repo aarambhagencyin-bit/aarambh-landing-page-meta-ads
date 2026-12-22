@@ -64,7 +64,7 @@ Content-Type: application/json
 
 This page sends `revision: 2`, `status: "complete"`, and `step_id: "qualification"` as its first and only snapshot. The CRM must accept a completed snapshot without a preceding partial. Continue does not submit, and the server rejects partial requests from old cached clients. A retry preserves the exact original body and `SESSION_ID:REVISION` key. One key identifies one submission, not every future enquiry from the same person.
 
-`form_id` and `question_id` are stable IDs; `form_version` identifies the question set. Labels make answers readable. The optional answers array contains all supplied values. `contact.phone_e164` carries the phone; this form does not collect email. `landing_page_url` repeats the event source URL, and `referrer_url` is included when available. The server sends `Origin` from `CRM_WEBSITE_ORIGIN` for the approved-domain check.
+`form_id` and `question_id` are stable IDs; `form_version` identifies the question set. Labels make answers readable. The optional answers array contains all supplied values. `contact.phone_e164` carries the phone; this form does not collect email. `landing_page_url` repeats the event source URL, and `referrer_url` is included when available. The server checks the browser Origin against the website origin, then sends the server-derived `X-Form-Origin` and `Origin` for the approved-domain check. `CRM_WEBSITE_ORIGIN` supplies the origin only when a non-browser caller has no host URL.
 
 The landing page has two UI steps but sends only the completed revision, with its score calculated in the trusted relay. Other form IDs are accepted with `scoring: null` until their own scoring rules are added to the relay. The CRM must save every score tier, including unqualified leads.
 
