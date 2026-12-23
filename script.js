@@ -1,7 +1,7 @@
 // Aarambh Agency — Meta Ads Landing Page Vanilla JS
 
 // 1. CONFIGURATION PLACEHOLDERS
-const WHATSAPP_NUMBER = "917016160667";
+const WHATSAPP_NUMBER = "917573930155";
 const META_PIXEL_ID = "1740121744339013";
 const PORTFOLIO_URL = "https://instagram.com/aarambhagency";
 const TRUST_LINE_TEXT = "";
