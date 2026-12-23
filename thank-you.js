@@ -117,5 +117,5 @@
   const message = summary.length
     ? 'Hi Aarambh Agency, I filled out your form:\n' + summary.map(([label, text]) => label + ': ' + text).join('\n')
     : 'Hi Aarambh Agency, I would like a free 30-minute review of my Facebook and Instagram ads.';
-  document.getElementById('thankyou-wa-btn').href = 'https://wa.me/917016160667?text=' + encodeURIComponent(message);
+  document.getElementById('thankyou-wa-btn').href = 'https://wa.me/917573930155?text=' + encodeURIComponent(message);
 })();
